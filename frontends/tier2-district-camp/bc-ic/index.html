@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Base Camp Incident Commander | ResQAnBeeX</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/shared/theme.css">
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
+
+  <header class="bg-emerald-900 border-b border-emerald-950 px-6 py-3 flex justify-between items-center text-white shadow-md">
+    <div class="flex items-center space-x-3">
+      <div class="bg-white text-emerald-900 font-black px-3 py-1 rounded text-sm">ResQAnBeeX</div>
+      <div>
+        <span class="font-bold text-white text-base">Forward Base Camp — Incident Commander (BC-IC)</span>
+        <span class="ml-2 text-xs text-emerald-200 font-medium">BC-IC | Mission Execution, Tactical Camp Oversight &amp; Closure Dossier</span>
+      </div>
+    </div>
+    <div class="flex items-center space-x-3 text-xs">
+      <span id="wsStatus" class="bg-emerald-950 px-2 py-1 rounded font-mono text-emerald-200">WS: --</span>
+      <span id="clock" class="font-mono text-emerald-200 bg-emerald-950 px-2.5 py-1 rounded">--:--:-- UTC</span>
+      <span class="bg-white text-emerald-900 font-bold px-3 py-1 rounded-full">⛺ BC-IC</span>
+      <button onclick="ResQ.logout()" class="text-emerald-200 hover:text-white underline font-semibold ml-2">⏻ Logout</button>
+    </div>
+  </header>
+
+  <div id="pipelineRibbon"></div>
+
+  <main class="flex-1 p-6 grid grid-cols-12 gap-6">
+    <!-- Left (7 cols): Sector COP + Extra Cross-Desk Summary -->
+    <section class="col-span-12 lg:col-span-7 space-y-4">
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800">👁️ EXTRA CONTEXT: Live Sector Common Operating Picture (M5/M6)</h2>
+          <button onclick="toggleSim()" id="simBtn" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3 py-1 rounded">▶ Toggle Live Sim</button>
+        </div>
+        <div id="copMap" style="height:300px;"></div>
+      </div>
+
+      <div class="bg-sky-50 border border-sky-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-sky-900 mb-2">👁️ EXTRA CONTEXT: Sub-Desk Status (Swarm • Rescue • Route • Mesh • Hospital)</h3>
+        <div id="subDeskGrid" class="grid grid-cols-2 md:grid-cols-3 gap-2.5 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- Right (5 cols): Commanded Mission Execution & Closure + Alerts -->
+    <aside class="col-span-12 lg:col-span-5 space-y-4">
+      <div class="bg-white border-2 border-emerald-400 rounded-xl p-4 shadow-sm">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-900 mb-3">⚡ COMMAND: Mission Execution &amp; Closure Dossier (M3→M4→M10)</h2>
+        <div id="icMissions" class="space-y-2.5 text-xs max-h-[260px] overflow-y-auto"></div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-rose-800 mb-2">🚨 Priority Base Camp &amp; Field SOS Alerts</h3>
+        <div id="icAlerts" class="space-y-2 text-xs max-h-[180px] overflow-y-auto"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/shared/resq-sdk.js"></script>
+  <script>
+    window.RESQ_DEFAULT_ROLE = "BC-IC";
+    let map;
+
+    async function toggleSim() {
+      const r = await ResQ.apiFetch("/api/v1/simulation/toggle", { method: "POST" });
+      document.getElementById("simBtn").innerText = r.simulation_running ? "⏸ Pause Sim" : "▶ Start Sim";
+      ResQ.showToast(r.simulation_running ? "Simulation Running" : "Simulation Paused", "info");
+    }
+
+    async function msnAction(id, act) {
+      await ResQ.apiFetch(`/api/v1/missions/${id}/${act}`, {
+        method: "POST",
+        body: JSON.stringify({ actor_id: "BC_IC_01", reason: `Base Camp IC invoked ${act}` })
+      });
+      ResQ.showToast(`Mission ${id} → ${act.toUpperCase()}`, "success");
+      loadIC();
+    }
+
+    async function loadIC() {
+      const [pipe, missions, sum, alerts] = await Promise.all([
+        ResQ.renderPipelineRibbon("pipelineRibbon", "BC-IC"),
+        ResQ.apiFetch("/api/v1/missions"),
+        ResQ.apiFetch("/api/v1/analytics/summary"),
+        ResQ.apiFetch("/api/v1/alerts")
+      ]);
+
+      document.getElementById("icMissions").innerHTML = missions.length ? missions.map(m => `
+        <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+          <div class="flex justify-between font-bold"><span>${m.id}: ${m.title}</span><span class="text-emerald-800">${m.status}</span></div>
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            ${m.status === "APPROVED" ? `<button onclick="msnAction('${m.id}','execute')" class="bg-emerald-700 text-white px-2.5 py-1 rounded text-[11px] font-bold">▶ Execute Swarm</button>` : ""}
+            ${m.status === "EXECUTING" ? `<button onclick="msnAction('${m.id}','complete')" class="bg-sky-700 text-white px-2.5 py-1 rounded text-[11px] font-bold">✓ Complete</button>` : ""}
+            ${m.status !== "CLOSED" ? `<button onclick="msnAction('${m.id}','close')" class="bg-slate-800 text-white px-2.5 py-1 rounded text-[11px] font-bold">🔒 Close &amp; Dock</button>` : `<a href="${ResQ.API_BASE}/api/v1/missions/${m.id}/report/html" target="_blank" class="bg-purple-700 text-white px-2.5 py-1 rounded text-[11px] font-bold">📄 View Dossier</a>`}
+          </div>
+        </div>`).join("") : `<div class="text-slate-500 italic">No approved missions from SEOC yet.</div>`;
+
+      const ex = pipe?.extra_insights || {};
+      document.getElementById("subDeskGrid").innerHTML = `
+        <div class="p-2.5 bg-white border rounded"><strong>M4 Swarm:</strong> ${sum.drones.active_sortie} flying (${sum.coverage.average_pct}% cov)</div>
+        <div class="p-2.5 bg-white border rounded"><strong>M6 Survivors:</strong> ${sum.survivors.confirmed_safe}/${sum.survivors.total} safe</div>
+        <div class="p-2.5 bg-white border rounded"><strong>M3 Weather ROE:</strong> ${ex.active_roe_ceiling_m || 60}m max alt</div>
+        <div class="p-2.5 bg-white border rounded"><strong>M8 Hospital ICU:</strong> ${ex.hospital_icu_free || 0} beds free</div>
+        <div class="p-2.5 bg-white border rounded"><strong>M9 5G Mesh:</strong> ${ex.mesh_nodes_online || 5} relays live</div>`;
+
+      document.getElementById("icAlerts").innerHTML = alerts.slice().reverse().map(a => `
+        <div class="p-2 bg-rose-50 border border-rose-200 rounded"><div class="font-bold text-rose-900">${a.title}</div><div class="text-[11px]">${a.detail}</div></div>`).join("") || `<div class="text-slate-500 italic">No unacknowledged alerts.</div>`;
+    }
+
+    window.onload = () => {
+      ResQ.guardSession("BC-IC");
+      ResQ.startClock();
+      map = L.map("copMap").setView([11.528, 76.168], 14);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OSM" }).addTo(map);
+      L.circleMarker([11.528, 76.168], { radius: 8, color: "#059669", fillOpacity: 0.7 }).addTo(map).bindPopup("Meppadi Incident Sector");
+      ResQ.connectCOPWebSocket("BC-IC", () => {});
+      loadIC();
+      setInterval(loadIC, 12000);
+    };
+  </script>
+</body>
+</html>

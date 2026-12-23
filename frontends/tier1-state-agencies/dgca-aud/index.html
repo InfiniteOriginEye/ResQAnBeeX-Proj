@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DGCA Airspace Auditor | ResQAnBeeX</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/shared/theme.css">
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
+
+  <header class="bg-teal-800 border-b border-teal-900 px-6 py-3 flex justify-between items-center text-white shadow-sm">
+    <div class="flex items-center space-x-3">
+      <div class="bg-white text-teal-800 font-black px-2.5 py-1 rounded">ResQAnBeeX</div>
+      <div>
+        <span class="font-bold text-white text-base">DGCA NPNT Airspace &amp; Safety Compliance Console</span>
+        <span class="ml-2 text-xs text-teal-100 font-medium">DGCA-AUD | Digital Sky Gateway, NOTAM TFR &amp; Civil Airway Deconfliction</span>
+      </div>
+    </div>
+    <div class="flex items-center space-x-3 text-xs">
+      <span id="clock" class="font-mono text-teal-100 bg-teal-900/50 px-2 py-1 rounded">--:--:-- UTC</span>
+      <span class="bg-white text-teal-800 font-bold px-3 py-1 rounded-full">✈️ DGCA-AUD</span>
+      <button onclick="ResQ.logout()" class="text-teal-100 hover:text-white underline font-semibold ml-2">⏻ Logout</button>
+    </div>
+  </header>
+
+  <div id="pipelineRibbon"></div>
+
+  <main class="flex-1 p-6 grid grid-cols-12 gap-6">
+    <section class="col-span-12 lg:col-span-7 space-y-4">
+      <div class="bg-white border-2 border-teal-300 rounded-xl p-4 shadow-sm">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-teal-900">⚡ COMMAND: Airspace TFR Geocage &amp; Civil Airport Buffer (CCJ)</h2>
+          <span class="bg-emerald-100 text-emerald-800 text-[10px] px-2 py-0.5 rounded font-bold">ZERO BREACHES</span>
+        </div>
+        <div id="dgcaMap" style="height:260px;"></div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <div class="flex justify-between items-center mb-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800">👁️ EXTRA CONTEXT: M4 Live Fleet Altitudes &amp; M3 ROE Ceiling Check</h3>
+          <button onclick="exportDigitalSky()" class="bg-teal-700 text-white px-3 py-1 rounded text-xs font-bold">📥 Export NPNT Log</button>
+        </div>
+        <div id="fleetCompliance" class="space-y-1.5 text-xs"></div>
+      </div>
+    </section>
+
+    <aside class="col-span-12 lg:col-span-5 space-y-4">
+      <div class="bg-white border-2 border-teal-300 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-teal-900 mb-3">⚡ COMMAND: Digital Sky NPNT &amp; NOTAM Parameters</h3>
+        <div id="tfrDetails" class="space-y-2 text-xs"></div>
+      </div>
+      <div class="bg-teal-50 border border-teal-200 rounded-xl p-4 text-xs text-teal-950">
+        <strong>DPDP &amp; Regulatory Air-Gap:</strong> DGCA views only airframe altitude, flight hours, and TFR geofence compliance. Victim PII, triage scores, and rescue team routes are completely hidden.
+      </div>
+    </aside>
+  </main>
+
+  <script src="/shared/resq-sdk.js"></script>
+  <script>
+    window.RESQ_DEFAULT_ROLE = "DGCA-AUD";
+    let dgcaData = null;
+
+    function exportDigitalSky() {
+      const blob = new Blob([JSON.stringify(dgcaData || {}, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `DGCA_NPNT_FlightLog_${Date.now()}.json`;
+      a.click();
+      ResQ.showToast("NPNT flight compliance artifact exported.", "success");
+    }
+
+    async function loadDGCA() {
+      const [pipe, air] = await Promise.all([
+        ResQ.renderPipelineRibbon("pipelineRibbon", "DGCA-AUD"),
+        ResQ.apiFetch("/api/v1/dgca/airspace-status")
+      ]);
+      dgcaData = air;
+      document.getElementById("tfrDetails").innerHTML = `
+        <div class="p-2.5 bg-slate-50 border rounded"><strong>TFR ID:</strong> ${air.tfr_active.tfr_id} (${air.tfr_active.notam_reference})</div>
+        <div class="p-2.5 bg-slate-50 border rounded"><strong>Ceiling Waiver:</strong> ${air.tfr_active.ceiling_altitude_m_agl}m AGL</div>
+        <div class="p-2.5 bg-slate-50 border rounded"><strong>Commercial Buffer:</strong> ${air.civil_airway_buffers.nearest_commercial_airport} — <strong>${air.civil_airway_buffers.distance_km} km Safe</strong></div>`;
+
+      document.getElementById("fleetCompliance").innerHTML = `
+        <div class="p-2.5 bg-emerald-50 border border-emerald-200 rounded flex justify-between"><span>Airworthy Fleet</span><strong>${air.airworthiness_fleet_summary.airworthy_100pct}/${air.airworthiness_fleet_summary.total_airframes} Airframes</strong></div>
+        <div class="p-2.5 bg-slate-50 border rounded flex justify-between"><span>Cumulative Flight Hours</span><strong>${air.airworthiness_fleet_summary.total_flight_hours} hrs (0 Flyaways)</strong></div>
+        <div class="p-2.5 bg-sky-50 border border-sky-200 rounded flex justify-between"><span>Active M3 Weather ROE Ceiling</span><strong>${pipe?.extra_insights?.active_roe_ceiling_m || 60}m AGL</strong></div>`;
+    }
+
+    window.onload = () => {
+      ResQ.guardSession("DGCA-AUD");
+      ResQ.startClock();
+      const map = L.map("dgcaMap").setView([11.528, 76.168], 12);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OSM" }).addTo(map);
+      L.rectangle([[11.51, 76.15], [11.55, 76.185]], { color: "#0f766e", weight: 2, fillOpacity: 0.2 }).addTo(map).bindPopup("NOTAM TFR-WYND-SAR-2026-01");
+      loadDGCA();
+    };
+  </script>
+</body>
+</html>

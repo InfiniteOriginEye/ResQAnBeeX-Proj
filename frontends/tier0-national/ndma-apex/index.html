@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NDMA Apex Authority | ResQAnBeeX</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/shared/theme.css">
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
+
+  <header class="bg-purple-900 border-b border-purple-800 px-6 py-3 flex justify-between items-center text-white shadow-md">
+    <div class="flex items-center space-x-3">
+      <div class="bg-purple-600 font-black px-3 py-1 rounded text-sm tracking-wider shadow-sm">ResQAnBeeX</div>
+      <div>
+        <span class="font-bold text-white text-base">NDMA Apex National Command</span>
+        <span class="ml-2 text-xs text-purple-200 font-medium">NDMA-APEX | Disaster Management Act 2005 Sec 35/38 Authority</span>
+      </div>
+    </div>
+    <div class="flex items-center space-x-3 text-xs font-medium">
+      <span id="clock" class="font-mono text-purple-200 bg-purple-950/60 px-2.5 py-1 rounded">--:--:-- UTC</span>
+      <span class="bg-purple-800 border border-purple-700 px-3 py-1 rounded-full text-purple-100">🔐 NDMA-APEX</span>
+      <button onclick="ResQ.logout()" class="text-purple-200 hover:text-white underline font-semibold ml-2">⏻ Logout</button>
+    </div>
+  </header>
+
+  <!-- Role-Scoped Pipeline Context Ribbon -->
+  <div id="pipelineRibbon"></div>
+
+  <!-- Live KPI Strip (DPDP State-Aggregated Scope) -->
+  <div class="bg-white border-b border-slate-200 px-6 py-3 grid grid-cols-2 md:grid-cols-6 gap-3 text-center text-xs shadow-2xs">
+    <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200">
+      <div class="text-2xl font-black text-amber-600" id="kpiSurvivors">—</div>
+      <div class="text-slate-600 font-semibold mt-0.5">Survivors (Anonymized)</div>
+    </div>
+    <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200">
+      <div class="text-2xl font-black text-emerald-600" id="kpiSafe">—</div>
+      <div class="text-slate-600 font-semibold mt-0.5">Confirmed Safe</div>
+    </div>
+    <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200">
+      <div class="text-2xl font-black text-rose-600" id="kpiCritical">—</div>
+      <div class="text-slate-600 font-semibold mt-0.5">Critical Extrication</div>
+    </div>
+    <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200">
+      <div class="text-2xl font-black text-cyan-700" id="kpiDrones">40</div>
+      <div class="text-slate-600 font-semibold mt-0.5">Active Swarm Fleet</div>
+    </div>
+    <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200">
+      <div class="text-2xl font-black text-blue-700" id="kpiCoverage">31.2%</div>
+      <div class="text-slate-600 font-semibold mt-0.5">Swarm Saturation</div>
+    </div>
+    <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200">
+      <div class="text-2xl font-black text-purple-700" id="kpiAudit">—</div>
+      <div class="text-slate-600 font-semibold mt-0.5">WORM Audit Blocks</div>
+    </div>
+  </div>
+
+  <main class="flex-1 p-4 grid grid-cols-12 gap-4">
+
+    <!-- Left (8 cols): Map + National Assets + Extra M2 Demand vs Reserve -->
+    <section class="col-span-12 lg:col-span-8 flex flex-col space-y-4">
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <div class="flex justify-between items-center mb-3">
+          <div>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800">🗺️ Pan-India Multi-Theater Operations Map</h2>
+            <div class="text-[11px] text-slate-500">DPDP Policy: Victim PII &amp; raw biometrics masked at Tier 0 National Scope</div>
+          </div>
+          <span class="bg-purple-100 text-purple-900 border border-purple-300 text-[10px] font-bold px-2.5 py-0.5 rounded-full">NATIONAL SCOPE</span>
+        </div>
+        <div id="ndmaMap" style="height:300px;"></div>
+      </div>
+
+      <!-- Commanded National Assets & Relief Fund Release -->
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-purple-900">⚡ COMMANDED: National Strategic Assets &amp; SDRF/NDRF Corpus</h3>
+          <span class="text-[11px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold" id="nationalActStatus">DM Act Sec 35 Active</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs" id="nationalAssetsGrid">
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-3">Loading national overview…</div>
+        </div>
+      </div>
+
+      <!-- Extra Read-Only Upstream/Downstream Context -->
+      <div class="bg-sky-50/70 border border-sky-200 rounded-xl p-4 shadow-sm">
+        <div class="flex justify-between items-center mb-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-sky-900">👁️ EXTRA PIPELINE CONTEXT (READ-ONLY): M2 Triage Demand vs. M8 Hospital &amp; M1 Weather Gate</h3>
+          <span class="text-[10px] bg-white border border-sky-300 text-sky-800 px-2 py-0.5 rounded font-bold">CROSS-STAGE VISIBILITY</span>
+        </div>
+        <div id="extraContextGrid" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-800">
+          Loading pipeline cross-context…
+        </div>
+      </div>
+    </section>
+
+    <!-- Right (4 cols): NDMA 4-Step Intervention Ladder (COMMAND) + Audit Feed -->
+    <aside class="col-span-12 lg:col-span-4 flex flex-col space-y-4">
+      <div class="bg-white border-2 border-purple-300 rounded-xl p-4 shadow-sm">
+        <div class="flex justify-between items-center mb-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-purple-900">⚡ COMMAND: NDMA Intervention Ladder (M3)</h3>
+          <span id="currentStepBadge" class="bg-purple-100 text-purple-900 px-2 py-0.5 rounded font-mono font-bold text-[10px]">OBSERVE</span>
+        </div>
+        <p class="text-xs text-slate-600 mb-3">Statutory apex escalation under DM Act 2005. Every step is cryptographically sealed in WORM Audit.</p>
+
+        <div class="grid grid-cols-2 gap-2 mb-3 text-xs">
+          <button onclick="setStep('OBSERVE')" class="bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-900 font-bold py-2.5 rounded-lg">1. OBSERVE</button>
+          <button onclick="setStep('ADVISE')" class="bg-sky-700 hover:bg-sky-800 text-white font-bold py-2.5 rounded-lg">2. ADVISE SEOC</button>
+          <button onclick="setStep('OVERRIDE')" class="bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 rounded-lg">3. OVERRIDE ROE</button>
+          <button onclick="setStep('LOCK')" class="bg-rose-700 hover:bg-rose-800 text-white font-bold py-2.5 rounded-lg">4. EMERGENCY LOCK</button>
+        </div>
+
+        <textarea id="directiveText" rows="2" class="w-full bg-white border border-slate-300 rounded-lg p-2 text-xs mb-2" placeholder="Optional advisory directive / override justification…"></textarea>
+        <div id="interventionStatus" class="text-[11px] text-purple-800 font-semibold"></div>
+      </div>
+
+      <!-- Read-Only Audit & Incident Feed -->
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex-1 flex flex-col">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-2">👁️ EXTRA CONTEXT: M11 WORM Audit Trail</h3>
+        <div id="auditFeed" class="space-y-2 text-[11px] font-mono overflow-y-auto max-h-[300px]"></div>
+      </div>
+    </aside>
+
+  </main>
+
+  <script src="/shared/resq-sdk.js"></script>
+  <script>
+    window.RESQ_DEFAULT_ROLE = "NDMA-APEX";
+    let map;
+
+    async function setStep(step) {
+      const directive = document.getElementById("directiveText").value || `NDMA Apex invoked ${step}`;
+      try {
+        const res = await ResQ.apiFetch("/api/v1/interventions", {
+          method: "POST",
+          body: JSON.stringify({ step, actor_id: "NDMA_SECRETARY_APEX", directive_text: directive, reason: directive })
+        });
+        document.getElementById("currentStepBadge").innerText = res.current_intervention_step;
+        document.getElementById("interventionStatus").innerText = `✓ Active Ladder Step: ${res.current_intervention_step}`;
+        ResQ.showToast(`NDMA Intervention Ladder → ${res.current_intervention_step}`, step === "LOCK" ? "error" : "warning");
+        refreshAll();
+      } catch (e) {}
+    }
+
+    async function refreshAll() {
+      const [pipe, sum, nat, aud] = await Promise.all([
+        ResQ.renderPipelineRibbon("pipelineRibbon", "NDMA-APEX"),
+        ResQ.apiFetch("/api/v1/analytics/summary"),
+        ResQ.apiFetch("/api/v1/national/overview"),
+        ResQ.apiFetch("/api/v1/audit/events")
+      ]);
+
+      document.getElementById("kpiSurvivors").innerText = sum.survivors.total;
+      document.getElementById("kpiSafe").innerText = sum.survivors.confirmed_safe;
+      document.getElementById("kpiCritical").innerText = sum.survivors.critical;
+      document.getElementById("kpiDrones").innerText = sum.drones.active_sortie;
+      document.getElementById("kpiCoverage").innerText = sum.coverage.average_pct + "%";
+      document.getElementById("kpiAudit").innerText = sum.audit_events;
+
+      document.getElementById("nationalAssetsGrid").innerHTML = `
+        <div class="bg-slate-50 border border-slate-200 rounded-lg p-3">
+          <div class="font-bold text-slate-900 mb-1">👮 NDRF Deployed (${nat.national_assets.ndrf_total_deployed})</div>
+          ${nat.active_theaters.map(t => `<div class="text-[11px] text-slate-700">&bull; <strong>${t.state}:</strong> ${t.ndrf_battalion} (${t.status})</div>`).join("")}
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-lg p-3">
+          <div class="font-bold text-slate-900 mb-1">🚁 IAF &amp; ISRO Tasking</div>
+          ${nat.national_assets.iaf_helicopters.map(h => `<div class="text-[11px] text-slate-700">&bull; ${h.count}x ${h.type} (${h.airbase})</div>`).join("")}
+          ${nat.national_assets.satellite_tasking.map(s => `<div class="text-[11px] text-purple-800">&bull; 🛰️ ${s.satellite} (${s.orbit_pass})</div>`).join("")}
+        </div>
+        <div class="bg-purple-50 border border-purple-200 rounded-lg p-3">
+          <div class="font-bold text-purple-900 mb-1">💰 SDRF / NDRF Funds (₹ Cr)</div>
+          <div class="text-[11px] space-y-1">
+            <div>SDRF Corpus: <strong>₹${nat.financial_allocations_inr_crores.sdrf_corpus_allocated} Cr</strong></div>
+            <div>Disbursed: <strong class="text-emerald-700">₹${nat.financial_allocations_inr_crores.sdrf_disbursed} Cr</strong></div>
+            <div>NDRF Apex Reserve: <strong>₹${nat.financial_allocations_inr_crores.ndrf_apex_sanction} Cr</strong></div>
+          </div>
+        </div>`;
+
+      if (pipe && pipe.extra_insights) {
+        const ex = pipe.extra_insights;
+        document.getElementById("currentStepBadge").innerText = ex.ndma_step;
+        document.getElementById("extraContextGrid").innerHTML = `
+          <div class="bg-white border border-sky-200 rounded-lg p-3">
+            <div class="font-bold text-sky-900">M1/M2 Weather &amp; ROE Impact</div>
+            <div class="text-[11px] text-slate-700 mt-1">${ex.weather_roe_status}</div>
+          </div>
+          <div class="bg-white border border-sky-200 rounded-lg p-3">
+            <div class="font-bold text-sky-900">M7/M8 Downstream Outcome</div>
+            <div class="text-[11px] text-slate-700 mt-1">Hospital ICU Free: <strong>${ex.hospital_icu_free} Beds</strong> • Safe Confirmed: <strong>${ex.confirmed_safe_count}</strong></div>
+          </div>
+          <div class="bg-white border border-sky-200 rounded-lg p-3">
+            <div class="font-bold text-sky-900">M9 Mesh &amp; M11 Audit Integrity</div>
+            <div class="text-[11px] text-slate-700 mt-1">${ex.mesh_nodes_online} Mesh Relays Online • ${ex.audit_blocks} Sealed Blocks</div>
+          </div>`;
+      }
+
+      document.getElementById("auditFeed").innerHTML = (aud.events || []).slice(-10).reverse().map(e => `
+        <div class="p-2 bg-slate-50 border border-slate-200 rounded">
+          <div class="flex justify-between font-bold text-purple-900"><span>${e.action}</span><span class="text-slate-500">${(e.timestamp || "").slice(11, 19)}</span></div>
+          <div class="text-[10px] text-slate-600">${e.actor_role} (${e.actor_id}) &rarr; ${e.target_entity_id}</div>
+        </div>
+      `).join("");
+    }
+
+    window.onload = () => {
+      ResQ.guardSession("NDMA-APEX");
+      ResQ.startClock();
+      map = L.map("ndmaMap").setView([20.5, 78.9], 4);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OSM" }).addTo(map);
+      L.circleMarker([11.528, 76.168], { radius: 10, color: "#dc2626", fillOpacity: 0.7 }).addTo(map).bindPopup("Wayanad Level-2 Landslide Theater");
+      L.circleMarker([26.57, 93.17], { radius: 8, color: "#d97706", fillOpacity: 0.6 }).addTo(map).bindPopup("Assam Flood Watch");
+      L.circleMarker([31.71, 76.93], { radius: 7, color: "#0284c7", fillOpacity: 0.6 }).addTo(map).bindPopup("Himachal Mandi Watch");
+      refreshAll();
+      setInterval(refreshAll, 15000);
+    };
+  </script>
+</body>
+</html>

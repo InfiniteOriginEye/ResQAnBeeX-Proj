@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Base Camp Inter-Agency Liaison | ResQAnBeeX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/shared/theme.css">
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
+
+  <header class="bg-teal-900 border-b border-teal-950 px-6 py-3 flex justify-between items-center text-white shadow-sm">
+    <div class="flex items-center space-x-3">
+      <div class="bg-white text-teal-900 font-black px-2.5 py-1 rounded">ResQAnBeeX</div>
+      <div>
+        <span class="font-bold text-white text-base">Inter-Agency Civil-Military Liaison Desk (M10)</span>
+        <span class="ml-2 text-xs text-teal-200 font-medium">BC-LIAISON | Army Sappers, PWD Heavy Machinery, KSEB Power &amp; Relief Rations</span>
+      </div>
+    </div>
+    <div class="flex items-center space-x-3 text-xs">
+      <span id="clock" class="font-mono text-teal-100 bg-teal-950/60 px-2 py-1 rounded">--:--:-- UTC</span>
+      <span class="bg-white text-teal-900 font-bold px-3 py-1 rounded-full">🤝 BC-LIAISON</span>
+      <button onclick="ResQ.logout()" class="text-teal-100 hover:text-white underline font-semibold ml-2">⏻ Logout</button>
+    </div>
+  </header>
+
+  <div id="pipelineRibbon"></div>
+
+  <main class="flex-1 p-6 grid grid-cols-12 gap-6">
+    <section class="col-span-12 lg:col-span-7 space-y-4">
+      <div class="bg-white border-2 border-teal-300 rounded-xl p-4 shadow-sm">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-teal-900 mb-3">⚡ COMMAND: Log Non-Drone Civil / Military Requisition</h2>
+        <div class="grid grid-cols-3 gap-2 text-xs mb-3">
+          <select id="liaAgency" class="border border-slate-300 rounded p-2">
+            <option>Army Madras Sappers</option>
+            <option>Kerala PWD Roads</option>
+            <option>KSEB Electrical</option>
+            <option>Forest Dept Scouting</option>
+          </select>
+          <input id="liaItem" type="text" value="Portable 50kW Floodlight Mast for LZ Alpha" class="col-span-2 border border-slate-300 rounded p-2">
+        </div>
+        <button onclick="addLiaison()" class="w-full bg-teal-800 hover:bg-teal-900 text-white font-bold py-2.5 rounded-lg text-xs">📤 Dispatch Agency Requisition</button>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-2">📋 Active Inter-Agency Task Log</h3>
+        <div id="liaisonList" class="space-y-2 text-xs"></div>
+      </div>
+    </section>
+
+    <aside class="col-span-12 lg:col-span-5 space-y-4">
+      <div class="bg-sky-50 border border-sky-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-sky-900 mb-2">👁️ EXTRA CONTEXT: M1 Infra Breaches &amp; M8 Hospital/Camp Stock</h3>
+        <div id="liaisonContext" class="space-y-2 text-xs"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/shared/resq-sdk.js"></script>
+  <script>
+    window.RESQ_DEFAULT_ROLE = "BC-LIAISON";
+
+    async function addLiaison() {
+      await ResQ.apiFetch("/api/v1/liaison/requests", {
+        method: "POST",
+        body: JSON.stringify({
+          agency: document.getElementById("liaAgency").value,
+          item: document.getElementById("liaItem").value,
+          priority: "HIGH"
+        })
+      });
+      ResQ.showToast("Inter-agency requisition logged & routed", "success");
+      loadLiaison();
+    }
+
+    async function loadLiaison() {
+      const [_, reqs, infra, shelt] = await Promise.all([
+        ResQ.renderPipelineRibbon("pipelineRibbon", "BC-LIAISON"),
+        ResQ.apiFetch("/api/v1/liaison/requests"),
+        ResQ.apiFetch("/api/v1/district/infrastructure"),
+        ResQ.apiFetch("/api/v1/state/shelters")
+      ]);
+
+      document.getElementById("liaisonList").innerHTML = reqs.slice().reverse().map(r => `
+        <div class="p-2.5 bg-slate-50 border rounded flex justify-between items-center">
+          <div><div class="font-bold">${r.id}: ${r.agency}</div><div class="text-[11px] text-slate-600">${r.item}</div></div>
+          <span class="px-2 py-0.5 rounded bg-teal-100 text-teal-900 font-bold text-[10px]">${r.status}</span>
+        </div>`).join("");
+
+      document.getElementById("liaisonContext").innerHTML = `
+        <div class="p-2.5 bg-white border border-sky-200 rounded"><strong>M1 Infra Bottlenecks:</strong> ${infra.infrastructure_breaches.map(b => `${b.asset} (${b.status})`).join(" • ")}</div>
+        <div class="p-2.5 bg-white border border-sky-200 rounded"><strong>Relief Camp Occupancy:</strong> ${shelt.total_occupants} sheltered across ${shelt.total_camps} camps</div>`;
+    }
+
+    window.onload = () => {
+      ResQ.guardSession("BC-LIAISON");
+      ResQ.startClock();
+      loadLiaison();
+      setInterval(loadLiaison, 15000);
+    };
+  </script>
+</body>
+</html>

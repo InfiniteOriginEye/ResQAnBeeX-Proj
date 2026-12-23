@@ -1,0 +1,17 @@
+[project]
+name = "resqanbeex-ai-geo"
+version = "1.0.0"
+description = "Project Swarm AI & Geospatial Services (Triage, Briefing, Safe Routing)"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.111.0",
+    "uvicorn>=0.30.0",
+    "pydantic>=2.7.0",
+    "pydantic-ai>=0.0.14",
+    "langgraph>=0.0.50",
+    "xgboost>=2.0.0",
+    "numpy>=1.26.0",
+    "networkx>=3.2.0",
+    "shapely>=2.0.0",
+    "geopandas>=0.14.0",
+]

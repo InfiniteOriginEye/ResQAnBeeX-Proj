@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WPC RF Spectrum Auditor | ResQAnBeeX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/shared/theme.css">
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
+
+  <header class="bg-teal-900 border-b border-teal-950 px-6 py-3 flex justify-between items-center text-white shadow-sm">
+    <div class="flex items-center space-x-3">
+      <div class="bg-white text-teal-900 font-black px-2.5 py-1 rounded">ResQAnBeeX</div>
+      <div>
+        <span class="font-bold text-white text-base">WPC Wireless Spectrum &amp; Interference Auditor (DoT)</span>
+        <span class="ml-2 text-xs text-teal-200 font-medium">WPC-AUD | 5G SA, Sub-GHz LoRa, mmWave Backhaul &amp; C2 Bands</span>
+      </div>
+    </div>
+    <div class="flex items-center space-x-3 text-xs">
+      <span id="clock" class="font-mono text-teal-100 bg-teal-950/60 px-2 py-1 rounded">--:--:-- UTC</span>
+      <span class="bg-white text-teal-900 font-bold px-3 py-1 rounded-full">📻 WPC-AUD</span>
+      <button onclick="ResQ.logout()" class="text-teal-100 hover:text-white underline font-semibold ml-2">⏻ Logout</button>
+    </div>
+  </header>
+
+  <div id="pipelineRibbon"></div>
+
+  <main class="flex-1 p-6 grid grid-cols-12 gap-6">
+    <section class="col-span-12 lg:col-span-7 space-y-4">
+      <div class="bg-white border-2 border-teal-300 rounded-xl p-4 shadow-sm">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-teal-900">⚡ COMMAND: Licensed Emergency Spectrum Channels</h2>
+          <span id="noiseFloor" class="font-mono text-xs font-bold text-emerald-700">Noise Floor: --</span>
+        </div>
+        <div id="channelsList" class="space-y-2.5 text-xs">Loading RF spectrum…</div>
+      </div>
+
+      <div class="bg-white border-2 border-teal-300 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-teal-900 mb-3">⚡ COMMAND: Allocate / Adjust Emergency RF Power Envelope</h3>
+        <div class="grid grid-cols-3 gap-2 text-xs mb-3">
+          <select id="bandSelect" class="col-span-2 border border-slate-300 rounded p-2">
+            <option>3.5 GHz 5G SA (n78)</option>
+            <option>2.4 GHz / 5.8 GHz ISM</option>
+            <option>865-867 MHz Sub-GHz India</option>
+            <option>28 GHz mmWave Directional</option>
+          </select>
+          <input id="txPower" type="number" value="33" min="10" max="43" class="border border-slate-300 rounded p-2" placeholder="dBm">
+        </div>
+        <button onclick="allocateBand()" class="w-full bg-teal-800 hover:bg-teal-900 text-white font-bold py-2.5 rounded-lg text-xs">📡 Authorize WPC Band Allocation</button>
+      </div>
+    </section>
+
+    <aside class="col-span-12 lg:col-span-5 space-y-4">
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-3">👁️ EXTRA CONTEXT (M9 MESH): Active Transmitters &amp; RSSI</h3>
+        <div id="meshTransmitters" class="space-y-2 text-xs">Loading M9 mesh transmitters…</div>
+      </div>
+      <div class="bg-teal-50 border border-teal-200 rounded-xl p-4 text-xs text-teal-950">
+        <strong>Segregation Policy:</strong> Separated cleanly from DGCA Airspace (`DGCA-AUD`). WPC-AUD governs wireless spectrum &amp; interference only, with zero access to survivor records or tactical mission approvals.
+      </div>
+    </aside>
+  </main>
+
+  <script src="/shared/resq-sdk.js"></script>
+  <script>
+    window.RESQ_DEFAULT_ROLE = "WPC-AUD";
+
+    async function allocateBand() {
+      const band = document.getElementById("bandSelect").value;
+      const tx = parseInt(document.getElementById("txPower").value);
+      await ResQ.apiFetch("/api/v1/wpc/band-allocate", {
+        method: "POST",
+        body: JSON.stringify({ band, status: "LICENSED_EMERGENCY_BOOST", tx_power_dbm: tx, reason: "Valley ridge attenuation override" })
+      });
+      ResQ.showToast(`WPC Band ${band} authorized at ${tx} dBm`, "success");
+      loadWPC();
+    }
+
+    async function loadWPC() {
+      const [_, spec, mesh] = await Promise.all([
+        ResQ.renderPipelineRibbon("pipelineRibbon", "WPC-AUD"),
+        ResQ.apiFetch("/api/v1/wpc/spectrum-status"),
+        ResQ.apiFetch("/api/v1/mesh/topology")
+      ]);
+      document.getElementById("noiseFloor").innerText = `Noise Floor: ${spec.interference_floor_dbm} dBm`;
+      document.getElementById("channelsList").innerHTML = spec.channels.map(c => `
+        <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg flex justify-between items-center">
+          <div>
+            <div class="font-bold text-slate-900">${c.band} (${c.bandwidth_mhz} MHz)</div>
+            <div class="text-[11px] text-slate-600">${c.purpose} • TX: ${c.tx_power_dbm} dBm • Load: ${c.utilization_pct}%</div>
+          </div>
+          <span class="px-2 py-0.5 rounded font-mono text-[10px] font-bold bg-emerald-100 text-emerald-800">${c.status}</span>
+        </div>`).join("");
+
+      document.getElementById("meshTransmitters").innerHTML = mesh.nodes.map(n => `
+        <div class="p-2.5 bg-slate-50 border rounded flex justify-between items-center">
+          <div><div class="font-bold">${n.id}</div><div class="text-[10px] text-slate-500">${n.role} • Hop ${n.hop || 1}</div></div>
+          <span class="font-mono font-bold text-xs ${n.rssi_dbm > -70 ? 'text-emerald-700' : 'text-amber-700'}">${n.rssi_dbm} dBm</span>
+        </div>`).join("");
+    }
+
+    window.onload = () => {
+      ResQ.guardSession("WPC-AUD");
+      ResQ.startClock();
+      loadWPC();
+      setInterval(loadWPC, 15000);
+    };
+  </script>
+</body>
+</html>

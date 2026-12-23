@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>C-DAC Platform Admin | ResQAnBeeX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/shared/theme.css">
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
+
+  <header class="bg-slate-800 border-b border-slate-900 px-6 py-3 flex justify-between items-center text-white shadow-sm">
+    <div class="flex items-center space-x-3">
+      <div class="bg-white text-slate-900 font-black px-2.5 py-1 rounded">ResQAnBeeX</div>
+      <div>
+        <span class="font-bold text-white text-base">C-DAC Platform Administration &amp; Drill Runner (M12 / M13)</span>
+        <span class="ml-2 text-xs text-slate-300 font-medium">CDAC-ADMIN | Golden Scenarios &amp; Break-Glass Governance</span>
+      </div>
+    </div>
+    <div class="flex items-center space-x-3 text-xs">
+      <span id="clock" class="font-mono text-slate-200 bg-slate-900/60 px-2 py-1 rounded">--:--:-- UTC</span>
+      <span class="bg-white text-slate-800 font-bold px-3 py-1 rounded-full">⚙️ CDAC-ADMIN</span>
+      <button onclick="ResQ.logout()" class="text-rose-300 hover:text-white underline font-semibold ml-2">⏻ Logout</button>
+    </div>
+  </header>
+
+  <div id="pipelineRibbon"></div>
+
+  <main class="flex-1 p-6 grid grid-cols-12 gap-6">
+    <section class="col-span-12 lg:col-span-6 space-y-4">
+      <div class="bg-white border border-slate-200 shadow-sm rounded-xl p-4">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800">⚡ COMMAND: Disaster Scenario Drill Runner (M13)</h2>
+          <span class="bg-amber-100 text-amber-800 text-[10px] px-2 py-0.5 rounded font-bold">GOLDEN SCENARIOS</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs mb-3">
+          <button onclick="switchScenario('SCENARIO_WAYANAD_LANDSLIDE')" class="p-3 rounded-lg border border-emerald-400 bg-emerald-50 text-left hover:bg-emerald-100">
+            <div class="font-bold text-emerald-900">1. Wayanad Slope</div>
+            <div class="text-[11px] text-slate-600 mt-1">Mudslide debris &amp; void sweep.</div>
+          </button>
+          <button onclick="switchScenario('SCENARIO_ASSAM_FLASH_FLOOD')" class="p-3 rounded-lg border border-slate-300 bg-slate-50 text-left hover:border-sky-500">
+            <div class="font-bold text-sky-900">2. Assam Flood</div>
+            <div class="text-[11px] text-slate-600 mt-1">Brahmaputra riverine breach.</div>
+          </button>
+          <button onclick="switchScenario('SCENARIO_DELHI_URBAN_COLLAPSE')" class="p-3 rounded-lg border border-slate-300 bg-slate-50 text-left hover:border-amber-500">
+            <div class="font-bold text-amber-900">3. Delhi Collapse</div>
+            <div class="text-[11px] text-slate-600 mt-1">Urban seismic rubble &amp; K9.</div>
+          </button>
+        </div>
+        <div id="scenarioConfirm" class="hidden p-2.5 bg-emerald-50 border border-emerald-300 rounded text-emerald-800 text-xs font-semibold"></div>
+      </div>
+
+      <div class="bg-white border border-slate-200 shadow-sm rounded-xl p-4">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-3">👁️ EXTRA CONTEXT: Tenant Residency &amp; Gateway Telemetry</h3>
+        <div id="tenantList" class="space-y-2 text-xs">Loading tenants…</div>
+      </div>
+    </section>
+
+    <aside class="col-span-12 lg:col-span-6 space-y-4">
+      <div class="bg-white border-2 border-rose-300 shadow-sm rounded-xl p-4">
+        <div class="flex justify-between items-center mb-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-rose-800">⚡ COMMAND: Break-Glass Emergency Elevation (Vol. II Sec 4.6)</h3>
+          <span class="text-[10px] bg-rose-100 text-rose-800 px-2 py-0.5 rounded font-mono font-bold">1-HR AUTO-EXPIRY</span>
+        </div>
+        <div class="space-y-2.5 text-xs">
+          <select id="bgRole" class="w-full bg-white border border-slate-300 rounded p-2">
+            <option value="SEOC-DUTY">SEOC-DUTY (State Approval Override)</option>
+            <option value="BC-IC">BC-IC (Camp Tactical Authority)</option>
+            <option value="NDMA-APEX">NDMA-APEX (National Authority)</option>
+          </select>
+          <textarea id="bgReason" rows="2" class="w-full bg-white border border-slate-300 rounded p-2" placeholder="Mandatory life-critical emergency rationale (min 10 chars)…"></textarea>
+          <button onclick="triggerBreakGlass()" class="w-full bg-rose-700 hover:bg-rose-800 text-white font-bold py-2.5 rounded-lg text-xs">⚡ Authorize Audited Break-Glass Elevation</button>
+        </div>
+        <div id="bgConfirm" class="hidden mt-2 p-2.5 bg-rose-50 border border-rose-300 rounded text-rose-800 text-xs font-semibold"></div>
+      </div>
+
+      <div class="bg-white border border-slate-200 shadow-sm rounded-xl p-4">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-2">👁️ EXTRA CONTEXT: M12 Cache &amp; Backhaul Health</h3>
+        <div id="perfBox" class="grid grid-cols-3 gap-2 text-xs text-center"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/shared/resq-sdk.js"></script>
+  <script>
+    window.RESQ_DEFAULT_ROLE = "CDAC-ADMIN";
+
+    async function switchScenario(scenId) {
+      try {
+        const res = await ResQ.apiFetch(`/api/v1/simulation/scenario/${scenId}`, { method: "POST" });
+        const conf = document.getElementById("scenarioConfirm");
+        conf.classList.remove("hidden");
+        conf.innerText = `✓ Scenario switched to: ${res.scenario.title} (${res.scenario.location_name})`;
+        ResQ.showToast(`Scenario Loaded: ${res.scenario.title}`, "success");
+        loadAdminData();
+      } catch (e) {}
+    }
+
+    async function triggerBreakGlass() {
+      const role = document.getElementById("bgRole").value;
+      const reason = document.getElementById("bgReason").value;
+      if (!reason || reason.length < 10) return ResQ.showToast("Justification min 10 chars required.", "warning");
+      try {
+        const d = await ResQ.apiFetch("/api/v1/admin/break-glass", {
+          method: "POST",
+          body: JSON.stringify({ actor_id: "CDAC_LEAD_ADMIN", elevated_role: role, justification: reason })
+        });
+        const conf = document.getElementById("bgConfirm");
+        conf.classList.remove("hidden");
+        conf.innerText = `🚨 Active Break-Glass Token: ${d.break_glass_token} → ${d.role_elevated_to}`;
+        ResQ.showToast(`Break-glass granted for ${d.role_elevated_to}`, "warning");
+      } catch (e) {}
+    }
+
+    async function loadAdminData() {
+      const [_, tenants, perf] = await Promise.all([
+        ResQ.renderPipelineRibbon("pipelineRibbon", "CDAC-ADMIN"),
+        ResQ.apiFetch("/api/v1/admin/tenants"),
+        ResQ.apiFetch("/api/v1/admin/perf-metrics")
+      ]);
+      document.getElementById("tenantList").innerHTML = tenants.sub_tenants.map(t => `
+        <div class="p-2.5 bg-slate-50 border border-slate-200 rounded flex justify-between items-center">
+          <div><div class="font-bold text-slate-900">${t.name}</div><div class="text-[11px] text-slate-600">Districts: ${t.districts.join(", ")}</div></div>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-sky-100 text-sky-900">${t.status}</span>
+        </div>`).join("");
+      document.getElementById("perfBox").innerHTML = `
+        <div class="p-2.5 bg-slate-50 border rounded"><div class="text-[10px] text-slate-500">Cache Hit</div><div class="font-black text-emerald-700">${perf.cache_layer.hit_ratio_pct}%</div></div>
+        <div class="p-2.5 bg-slate-50 border rounded"><div class="text-[10px] text-slate-500">P50 Latency</div><div class="font-black text-sky-700">${perf.latency_metrics.p50_ms} ms</div></div>
+        <div class="p-2.5 bg-slate-50 border rounded"><div class="text-[10px] text-slate-500">Audit Blocks</div><div class="font-black text-violet-700">${perf.audit_chain_blocks}</div></div>`;
+    }
+
+    window.onload = () => {
+      ResQ.guardSession("CDAC-ADMIN");
+      ResQ.startClock();
+      loadAdminData();
+    };
+  </script>
+</body>
+</html>

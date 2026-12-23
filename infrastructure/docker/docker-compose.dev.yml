@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: resqanbeex-postgres
+    environment:
+      POSTGRES_USER: resqanbeex
+      POSTGRES_PASSWORD: devpassword
+      POSTGRES_DB: resqanbeex_core
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  timescaledb:
+    image: timescale/timescaledb:latest-pg16
+    container_name: resqanbeex-timescale
+    environment:
+      POSTGRES_USER: telemetry_user
+      POSTGRES_PASSWORD: devpassword
+      POSTGRES_DB: drone_telemetry
+    ports:
+      - "5433:5432"
+    volumes:
+      - timescaledata:/var/lib/postgresql/data
+
+  nats:
+    image: nats:latest
+    container_name: resqanbeex-nats
+    command: ["-js", "-m", "8222"]
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    volumes:
+      - natsdata:/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: resqanbeex-redis
+    ports:
+      - "6379:6379"
+
+  minio:
+    image: minio/minio:latest
+    container_name: resqanbeex-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadminpassword
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+
+volumes:
+  pgdata:
+  timescaledata:
+  natsdata:
+  miniodata:

@@ -1,0 +1,15 @@
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: camp-edge-stack
+  namespace: kube-system
+spec:
+  chart: camp-edge-bundle
+  valuesContent: |-
+    edgeNode:
+      role: "base-camp-rugged-box"
+      offlineMode: true
+      localAuthCache: true
+      storageJournaling: true
+      localJetstream: true
+      onnxAcceleration: "gpu"

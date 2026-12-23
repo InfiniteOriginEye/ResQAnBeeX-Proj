@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Field Commander | ResQAnBeeX</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/shared/theme.css">
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
+
+  <header class="bg-amber-800 border-b border-amber-900 px-4 py-3 flex justify-between items-center text-white shadow-md">
+    <div>
+      <div class="font-black text-white text-base">ResQAnBeeX Field Commander</div>
+      <div class="text-xs text-amber-200 font-medium">FLD-CMDR | Sector North Ground Extrication &amp; Stretcher LZ</div>
+    </div>
+    <div class="flex items-center space-x-3 text-xs font-semibold">
+      <span id="clock" class="font-mono text-amber-100">--:--:-- UTC</span>
+      <button onclick="ResQ.logout()" class="text-amber-200 hover:text-white underline font-bold">Logout</button>
+    </div>
+  </header>
+
+  <div id="pipelineRibbon"></div>
+
+  <main class="flex-1 p-4 space-y-4">
+    <!-- Quick Tactical Broadcasts -->
+    <div class="grid grid-cols-3 gap-2">
+      <button onclick="quickPing('MAYDAY')" class="bg-rose-700 hover:bg-rose-800 text-white font-bold py-3 rounded-xl text-xs shadow">🚨 MAYDAY SOS</button>
+      <button onclick="quickPing('MEDIVAC')" class="bg-sky-700 hover:bg-sky-800 text-white font-bold py-3 rounded-xl text-xs shadow">🚁 CALL MEDIVAC</button>
+      <button onclick="quickPing('STABLE')" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-3 rounded-xl text-xs shadow">✅ SECTOR CLEAR</button>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-2">🗺️ Sector Tactical Map &amp; Ground Teams (M7)</h2>
+        <div id="sectorMap" style="height:240px;"></div>
+      </div>
+
+      <div class="space-y-4">
+        <div class="bg-sky-50 border border-sky-200 rounded-xl p-4 shadow-sm text-xs">
+          <h3 class="font-bold uppercase tracking-wider text-sky-900 mb-1">👁️ EXTRA CONTEXT (M4/M5/M8): Overhead Drones &amp; Ambulance ETA</h3>
+          <div id="cmdrExtra" class="space-y-1 text-slate-800"></div>
+        </div>
+        <div class="bg-white border-2 border-amber-300 rounded-xl p-4 shadow-sm">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-amber-900 mb-2">⚡ COMMAND: Assigned Survivors &amp; Field Confirm</h3>
+          <div id="survTargets" class="space-y-2 text-xs"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/shared/resq-sdk.js"></script>
+  <script>
+    window.RESQ_DEFAULT_ROLE = "FLD-CMDR";
+
+    async function quickPing(ping_type) {
+      await ResQ.apiFetch("/api/v1/field/ping", {
+        method: "POST",
+        body: JSON.stringify({ ping_type, sector: "Chooralmala Sector North", lat: 11.5285, lng: 76.1670 })
+      });
+      ResQ.showToast(`Tactical Ping ${ping_type} transmitted to Base Camp & EMS`, ping_type === "MAYDAY" ? "error" : "info");
+    }
+
+    async function confirmSurv(id, lat, lng) {
+      await ResQ.apiFetch("/api/v1/survivors/confirm", {
+        method: "POST",
+        body: JSON.stringify({ survivor_id: id, rescuer_id: "NDRF-CMDR-NAIR", lat, lng, notes: "Secured on stretcher at LZ Alpha" })
+      });
+      ResQ.showToast(`Survivor ${id} CONFIRMED SAFE in field!`, "success");
+      loadField();
+    }
+
+    async function loadField() {
+      const [pipe, survs, fleet] = await Promise.all([
+        ResQ.renderPipelineRibbon("pipelineRibbon", "FLD-CMDR"),
+        ResQ.apiFetch("/api/v1/survivors"),
+        ResQ.apiFetch("/api/v1/medical/transport-fleet")
+      ]);
+
+      document.getElementById("cmdrExtra").innerHTML = `
+        <div><strong>Overhead M4 Support:</strong> Ant-07 + MED-DRONE-01 (AED Payload ETA 3.5 min)</div>
+        <div><strong>M5 Hazard Warning:</strong> ${pipe?.extra_insights?.weather_roe_status || "Slope 94% saturated — avoid gully"}</div>
+        <div><strong>M8 Ambulance Staging:</strong> ${fleet.ambulances_108_als[0].unit} (${fleet.ambulances_108_als[0].status})</div>`;
+
+      document.getElementById("survTargets").innerHTML = survs.map(s => `
+        <div class="p-2.5 bg-slate-50 border rounded-lg">
+          <div class="flex justify-between font-bold"><span>${s.id} — ${s.urgency}</span><span>${s.status}</span></div>
+          <div class="text-[11px] text-slate-600 my-1">${s.vitals}</div>
+          ${s.status !== 'CONFIRMED_SAFE' ? `<button onclick="confirmSurv('${s.id}',${s.lat},${s.lng})" class="bg-emerald-700 text-white px-3 py-1 rounded font-bold text-[11px]">✅ Geo-Stamp Confirm Safe</button>` : ""}
+        </div>`).join("");
+    }
+
+    window.onload = () => {
+      ResQ.guardSession("FLD-CMDR");
+      ResQ.startClock();
+      const map = L.map("sectorMap").setView([11.5285, 76.167], 15);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OSM" }).addTo(map);
+      L.marker([11.5285, 76.167]).addTo(map).bindPopup("NDRF Alpha Team 1");
+      loadField();
+      setInterval(loadField, 12000);
+    };
+  </script>
+</body>
+</html>

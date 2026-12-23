@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Base Camp Rescue Coordinator | ResQAnBeeX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/shared/theme.css">
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
+
+  <header class="bg-emerald-700 border-b border-emerald-800 px-6 py-3 flex justify-between items-center text-white shadow-sm">
+    <div class="flex items-center space-x-3">
+      <div class="bg-white text-emerald-800 font-black px-2.5 py-1 rounded">ResQAnBeeX</div>
+      <div>
+        <span class="font-bold text-white text-base">Base Camp Rescue Coordinator (M6 / M7)</span>
+        <span class="ml-2 text-xs text-emerald-100 font-medium">BC-RESCUE | Survivor Board, Extrication Team Assignment &amp; Escalation</span>
+      </div>
+    </div>
+    <div class="flex items-center space-x-3 text-xs">
+      <span id="clock" class="font-mono text-emerald-100 bg-emerald-900/50 px-2 py-1 rounded">--:--:-- UTC</span>
+      <span class="bg-white text-emerald-800 font-bold px-3 py-1 rounded-full">🧑 BC-RESCUE</span>
+      <button onclick="ResQ.logout()" class="text-emerald-100 hover:text-white underline font-semibold ml-2">⏻ Logout</button>
+    </div>
+  </header>
+
+  <div id="pipelineRibbon"></div>
+
+  <main class="flex-1 p-6 grid grid-cols-12 gap-6">
+    <!-- Left (7 cols): Commanded Survivor Board + Confirm Escalation -->
+    <section class="col-span-12 lg:col-span-7 space-y-4">
+      <div class="bg-white border-2 border-emerald-400 rounded-xl p-4 shadow-sm">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-900 mb-3">⚡ COMMAND: M6 Survivor Detection Board &amp; Rule #3 Confirmations</h2>
+        <div id="survivorBoard" class="space-y-2.5 text-xs">Loading survivors…</div>
+      </div>
+    </section>
+
+    <!-- Right (5 cols): Extra Context (M7 Squads, M5 Safe Corridors, M8 Hospitals) -->
+    <aside class="col-span-12 lg:col-span-5 space-y-4">
+      <div class="bg-sky-50 border border-sky-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-sky-900 mb-2">👁️ EXTRA CONTEXT: Deployed Ground Squads &amp; Corridors (M7)</h3>
+        <div id="teamsBox" class="space-y-2 text-xs"></div>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-2">👁️ EXTRA CONTEXT: M8 Receiving Hospital ICU Beds</h3>
+        <div id="hospitalsBox" class="space-y-2 text-xs"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/shared/resq-sdk.js"></script>
+  <script>
+    window.RESQ_DEFAULT_ROLE = "BC-RESCUE";
+
+    async function confirmSurv(id, lat, lng) {
+      await ResQ.apiFetch("/api/v1/survivors/confirm", {
+        method: "POST",
+        body: JSON.stringify({ survivor_id: id, rescuer_id: "BC-RESCUE-SUPERVISOR", lat, lng, notes: "Supervisory field confirmation logged." })
+      });
+      ResQ.showToast(`Survivor ${id} marked CONFIRMED_SAFE`, "success");
+      loadRescue();
+    }
+
+    async function loadRescue() {
+      const [_, survs, teams, hosps] = await Promise.all([
+        ResQ.renderPipelineRibbon("pipelineRibbon", "BC-RESCUE"),
+        ResQ.apiFetch("/api/v1/survivors"),
+        ResQ.apiFetch("/api/v1/field/teams"),
+        ResQ.apiFetch("/api/v1/hospitals")
+      ]);
+
+      document.getElementById("survivorBoard").innerHTML = survs.map(s => `
+        <div class="p-3 rounded-lg border ${s.urgency === 'RED_CRITICAL' ? 'bg-rose-50 border-rose-200' : 'bg-amber-50 border-amber-200'}">
+          <div class="flex justify-between font-bold">
+            <span>${s.id} (${s.tier}) — ${s.urgency}</span>
+            <span class="px-2 py-0.5 rounded bg-white border text-[10px]">${s.status}</span>
+          </div>
+          <div class="text-[11px] text-slate-700 mt-1">Vitals: ${s.vitals}</div>
+          <div class="text-[11px] text-slate-600">Detected by: ${s.detected_by} • Assigned: <strong>${s.assigned_team || 'UNASSIGNED'}</strong></div>
+          ${s.status !== 'CONFIRMED_SAFE' ? `<button onclick="confirmSurv('${s.id}',${s.lat},${s.lng})" class="mt-2 bg-emerald-700 text-white px-3 py-1 rounded text-[11px] font-bold">✅ Escalate Confirm Safe</button>` : ""}
+        </div>`).join("");
+
+      document.getElementById("teamsBox").innerHTML = teams.teams.map(t => `
+        <div class="p-2 bg-white border border-sky-200 rounded">
+          <div class="font-bold text-sky-950">${t.name} (${t.status})</div>
+          <div class="text-[11px] text-slate-600">${t.current_task}</div>
+        </div>`).join("");
+
+      document.getElementById("hospitalsBox").innerHTML = hosps.map(h => `
+        <div class="p-2 bg-slate-50 border rounded flex justify-between">
+          <span>${h.name} (${h.distance_km} km)</span>
+          <strong class="text-emerald-700">${h.available_icu_beds} ICU Free</strong>
+        </div>`).join("");
+    }
+
+    window.onload = () => {
+      ResQ.guardSession("BC-RESCUE");
+      ResQ.startClock();
+      loadRescue();
+      setInterval(loadRescue, 12000);
+    };
+  </script>
+</body>
+</html>

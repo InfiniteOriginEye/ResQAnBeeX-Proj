@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Medical & Triage Coordinator | ResQAnBeeX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/shared/theme.css">
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
+
+  <header class="bg-rose-800 border-b border-rose-900 px-6 py-3 flex justify-between items-center text-white shadow-sm">
+    <div class="flex items-center space-x-3">
+      <div class="bg-white text-rose-800 font-black px-2.5 py-1 rounded">ResQAnBeeX</div>
+      <div>
+        <span class="font-bold text-white text-base">Medical Coordinator &amp; 108 EMS Console (M8)</span>
+        <span class="ml-2 text-xs text-rose-200 font-medium">MED-COORD | START Triage, Med-Drones, 108 ALS, ICU Beds &amp; Telemedicine</span>
+      </div>
+    </div>
+    <div class="flex items-center space-x-3 text-xs">
+      <span id="clock" class="font-mono text-rose-100 bg-rose-900/50 px-2 py-1 rounded">--:--:-- UTC</span>
+      <span class="bg-white text-rose-800 font-bold px-3 py-1 rounded-full">🏥 MED-COORD</span>
+      <button onclick="ResQ.logout()" class="text-rose-100 hover:text-white underline font-semibold ml-2">⏻ Logout</button>
+    </div>
+  </header>
+
+  <div id="pipelineRibbon"></div>
+
+  <main class="flex-1 p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Left: Upstream M6 In-Rescue + START Triage -->
+    <section class="space-y-4">
+      <div class="bg-white border-2 border-rose-300 rounded-xl p-4 shadow-sm">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-rose-900 mb-3">👁️ UPSTREAM (M6) + ⚡ START Triage Queue</h2>
+        <div id="triageQueue" class="space-y-2.5 text-xs">Loading survivors…</div>
+      </div>
+    </section>
+
+    <!-- Middle: Hospital ICU Registry & Extra M1/M7 Road Washout Warning -->
+    <section class="space-y-4">
+      <div class="bg-amber-50 border border-amber-300 rounded-xl p-4 shadow-sm text-xs">
+        <h3 class="font-bold uppercase tracking-wider text-amber-900 mb-1">👁️ EXTRA CONTEXT (M1/M7): Ambulance Road Breaches</h3>
+        <div id="roadWarning" class="text-slate-800">Checking route breaches…</div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-2">🏥 Regional Hospital ICU &amp; 108 ALS / ALH Dhruv Fleet</h2>
+        <div id="hospFleetBox" class="space-y-2 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- Right: Commanded Telemedicine Logger (DPDP Masked PAT-xxxx) -->
+    <section class="space-y-4">
+      <div class="bg-white border-2 border-rose-300 rounded-xl p-4 shadow-sm">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-rose-900 mb-3">⚡ COMMAND: Encrypted Telemedicine Consultation (DPDP)</h2>
+        <div class="space-y-2.5 text-xs">
+          <select id="teleSurv" class="w-full border border-slate-300 rounded p-2 font-mono"></select>
+          <input id="teleDoc" type="text" value="Dr. Ananya Nair, MD (Trauma)" class="w-full border border-slate-300 rounded p-2">
+          <input id="teleRx" type="text" value="IV Tranexamic Acid 1g + Cervical Collar + O2 6L/min" class="w-full border border-slate-300 rounded p-2">
+          <textarea id="teleNotes" rows="2" class="w-full border border-slate-300 rounded p-2" placeholder="Clinical notes…">Crush syndrome prophylaxis advised prior to extrication lift.</textarea>
+          <button onclick="logTelemed()" class="w-full bg-rose-700 hover:bg-rose-800 text-white font-bold py-2.5 rounded-lg">🩺 Record Order &amp; Sync Vitals</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/shared/resq-sdk.js"></script>
+  <script>
+    window.RESQ_DEFAULT_ROLE = "MED-COORD";
+
+    async function logTelemed() {
+      const sid = document.getElementById("teleSurv").value;
+      await ResQ.apiFetch("/api/v1/telemedicine/session", {
+        method: "POST",
+        body: JSON.stringify({
+          survivor_id: sid,
+          doctor_id: "DOC-108-EMS",
+          doctor_name: document.getElementById("teleDoc").value,
+          hospital_name: "WIMS Medical College",
+          doctor_notes: document.getElementById("teleNotes").value,
+          prescribed_action: document.getElementById("teleRx").value,
+          triage_priority: "RED_CRITICAL"
+        })
+      });
+      ResQ.showToast(`Telemedicine prescription synced to ${sid}`, "success");
+      loadMed();
+    }
+
+    async function loadMed() {
+      const [pipe, survs, hosps, fleet] = await Promise.all([
+        ResQ.renderPipelineRibbon("pipelineRibbon", "MED-COORD"),
+        ResQ.apiFetch("/api/v1/survivors"),
+        ResQ.apiFetch("/api/v1/hospitals"),
+        ResQ.apiFetch("/api/v1/medical/transport-fleet")
+      ]);
+
+      document.getElementById("triageQueue").innerHTML = survs.map(s => `
+        <div class="p-2.5 rounded-lg border ${s.urgency === 'RED_CRITICAL' ? 'bg-rose-50 border-rose-200' : 'bg-amber-50 border-amber-200'}">
+          <div class="flex justify-between font-bold"><span>${s.id} (${s.status})</span><span class="text-[10px]">${s.urgency}</span></div>
+          <div class="text-[11px] text-slate-700 mt-1">${s.vitals}</div>
+        </div>`).join("");
+
+      const sel = document.getElementById("teleSurv");
+      if (!sel.options.length) {
+        sel.innerHTML = survs.map(s => `<option value="${s.id}">${s.id} — DPDP Masked PAT-${s.id.slice(-2)}04</option>`).join("");
+      }
+
+      if (pipe?.extra_insights) {
+        document.getElementById("roadWarning").innerText = pipe.extra_insights.bridge_washout_warning;
+      }
+
+      document.getElementById("hospFleetBox").innerHTML =
+        hosps.map(h => `<div class="p-2 bg-slate-50 border rounded flex justify-between"><span>🏥 ${h.name}</span><strong class="text-emerald-700">${h.available_icu_beds} ICU Free</strong></div>`).join("") +
+        fleet.ambulances_108_als.slice(0, 2).map(a => `<div class="p-2 bg-sky-50 border border-sky-200 rounded flex justify-between"><span>🚑 ${a.unit} → ${a.destination}</span><strong>ETA ${a.eta_min}m</strong></div>`).join("");
+    }
+
+    window.onload = () => {
+      ResQ.guardSession("MED-COORD");
+      ResQ.startClock();
+      loadMed();
+      setInterval(loadMed, 12000);
+    };
+  </script>
+</body>
+</html>

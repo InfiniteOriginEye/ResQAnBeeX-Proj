@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NIC Infrastructure Admin | ResQAnBeeX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/shared/theme.css">
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
+
+  <header class="bg-slate-700 border-b border-slate-800 px-6 py-3 flex justify-between items-center text-white shadow-sm">
+    <div class="flex items-center space-x-3">
+      <div class="bg-white text-slate-800 font-black px-2.5 py-1 rounded">ResQAnBeeX</div>
+      <div>
+        <span class="font-bold text-white text-base">NIC Sovereign Cloud &amp; Edge Infrastructure Console (M12)</span>
+        <span class="ml-2 text-xs text-slate-200 font-medium">NIC-INFRA | Node Residency, Performance Cache &amp; Dual Backhaul</span>
+      </div>
+    </div>
+    <div class="flex items-center space-x-3 text-xs">
+      <span id="clock" class="font-mono text-slate-200 bg-slate-900/50 px-2 py-1 rounded">--:--:-- UTC</span>
+      <span class="bg-white text-slate-800 font-bold px-3 py-1 rounded-full">🖥️ NIC-INFRA</span>
+      <button onclick="ResQ.logout()" class="text-rose-200 hover:text-white underline font-semibold ml-2">⏻ Logout</button>
+    </div>
+  </header>
+
+  <div id="pipelineRibbon"></div>
+
+  <main class="flex-1 p-6 grid grid-cols-12 gap-6">
+    <section class="col-span-12 lg:col-span-7 space-y-4">
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800">⚡ COMMAND: Sovereign Cluster &amp; k3s Edge Node Health</h2>
+          <button onclick="loadInfra()" class="text-xs text-sky-700 underline font-semibold">↻ Poll Nodes</button>
+        </div>
+        <div id="nodesGrid" class="space-y-2.5 text-xs">Loading nodes…</div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-3">⚡ COMMAND: In-Memory TTL Cache &amp; Latency Engine</h3>
+        <div id="cacheMetrics" class="grid grid-cols-2 md:grid-cols-4 gap-3 text-center text-xs"></div>
+      </div>
+    </section>
+
+    <aside class="col-span-12 lg:col-span-5 space-y-4">
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-2">👁️ EXTRA CONTEXT: M9 Dual-Link Backhaul &amp; Mesh Nodes</h3>
+        <div id="backhaulPanel" class="text-xs space-y-2"></div>
+      </div>
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-700">
+        <strong>Segregation Policy:</strong> NIC-INFRA supervises compute, database replication, and caching residency. Break-Glass role elevation and simulation scenarios belong strictly to <strong>CDAC-ADMIN</strong>.
+      </div>
+    </aside>
+  </main>
+
+  <script src="/shared/resq-sdk.js"></script>
+  <script>
+    window.RESQ_DEFAULT_ROLE = "NIC-INFRA";
+
+    async function loadInfra() {
+      const [_, health, perf, mesh] = await Promise.all([
+        ResQ.renderPipelineRibbon("pipelineRibbon", "NIC-INFRA"),
+        ResQ.apiFetch("/api/v1/admin/health"),
+        ResQ.apiFetch("/api/v1/admin/perf-metrics"),
+        ResQ.apiFetch("/api/v1/mesh/topology")
+      ]);
+
+      document.getElementById("nodesGrid").innerHTML = health.nodes.map(n => `
+        <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg flex justify-between items-center">
+          <div>
+            <div class="font-bold text-slate-900">${n.node_id} (${n.role})</div>
+            <div class="text-[11px] text-slate-600">CPU: ${n.cpu_pct}% • RAM: ${n.mem_pct}% • Latency: ${n.latency_ms}ms</div>
+          </div>
+          <span class="px-2 py-0.5 rounded font-mono font-bold text-[10px] bg-emerald-100 text-emerald-800">${n.status}</span>
+        </div>`).join("");
+
+      document.getElementById("cacheMetrics").innerHTML = `
+        <div class="p-2.5 bg-slate-50 border rounded"><div class="text-[10px] text-slate-500">Hit Ratio</div><div class="text-base font-black text-emerald-700">${perf.cache_layer.hit_ratio_pct}%</div></div>
+        <div class="p-2.5 bg-slate-50 border rounded"><div class="text-[10px] text-slate-500">P50 / P99</div><div class="text-base font-black text-sky-700">${perf.latency_metrics.p50_ms} / ${perf.latency_metrics.p99_ms}ms</div></div>
+        <div class="p-2.5 bg-slate-50 border rounded"><div class="text-[10px] text-slate-500">Req/sec</div><div class="text-base font-black text-slate-900">${perf.latency_metrics.throughput_req_per_sec}</div></div>
+        <div class="p-2.5 bg-slate-50 border rounded"><div class="text-[10px] text-slate-500">Memory RSS</div><div class="text-base font-black text-slate-900">${perf.memory_footprint_mb} MB</div></div>`;
+
+      document.getElementById("backhaulPanel").innerHTML = `
+        <div class="p-2.5 bg-emerald-50 border border-emerald-200 rounded">
+          <strong>Primary:</strong> ${health.comms_backhaul.primary} • <strong>Fallback:</strong> ${health.comms_backhaul.fallback}
+        </div>
+        <div class="p-2.5 bg-slate-50 border border-slate-200 rounded">
+          <strong>M9 Active Mesh Relays:</strong> ${mesh.nodes_count} Nodes • Avg RSSI ${mesh.avg_rssi_dbm} dBm
+        </div>`;
+    }
+
+    window.onload = () => {
+      ResQ.guardSession("NIC-INFRA");
+      ResQ.startClock();
+      loadInfra();
+      setInterval(loadInfra, 10000);
+    };
+  </script>
+</body>
+</html>

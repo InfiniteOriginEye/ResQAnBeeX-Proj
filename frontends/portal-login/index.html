@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ResQAnBeeX SC&amp;C — Sovereign Multi-Agency Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/shared/theme.css">
+  <style>
+    .light-bg {
+      background: linear-gradient(135deg, #f8fafc, #f1f5f9, #e2e8f0, #f8fafc);
+      background-size: 400% 400%;
+    }
+    .tier-badge { font-size: 11px; padding: 3px 10px; border-radius: 999px; font-weight: 700; }
+  </style>
+</head>
+<body class="light-bg text-slate-900 min-h-screen flex flex-col items-center justify-center p-4">
+
+  <div class="w-full max-w-5xl py-6">
+    <!-- Header -->
+    <div class="text-center mb-6">
+      <div class="inline-flex items-center space-x-3 mb-3">
+        <div class="bg-emerald-700 text-white font-black px-5 py-2 rounded-xl text-2xl tracking-wider shadow-lg">ResQAnBeeX</div>
+        <span class="bg-white border border-slate-300 text-slate-800 px-3 py-1 rounded-full text-xs font-bold shadow-2xs">22 Separated Agency Frontends</span>
+      </div>
+      <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Swarm Command &amp; Control (SC&amp;C) — Multi-Agency Gateway</h1>
+      <p class="text-xs text-slate-600 mt-1 font-medium">Each authority launches into its own isolated frontend with role-bound pipeline commands &amp; DPDP Act scoping.</p>
+      <div class="mt-3 inline-flex items-center space-x-2 text-xs text-slate-700 font-semibold bg-white py-1 px-3 rounded-full border border-slate-200 shadow-xs">
+        <span class="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-pulse"></span>
+        <span id="sysStatus">NIC Sovereign Grid: Checking…</span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left: Manual Login Form (5 cols) -->
+      <div class="lg:col-span-5 bg-white border border-slate-300 rounded-2xl p-6 shadow-lg">
+        <h2 class="text-base font-bold text-slate-900 mb-4 pb-3 border-b border-slate-100 flex items-center space-x-2">
+          <span>🔐</span><span>Role-Based Authentication</span>
+        </h2>
+
+        <form id="loginForm" onsubmit="doLogin(event)">
+          <div class="mb-4">
+            <label class="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">Select Agency / Officer Role (22 Total)</label>
+            <select id="roleSelect" onchange="updateRoleInfo()" class="w-full bg-white border border-slate-300 text-slate-900 rounded-xl px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600">
+              <optgroup label="Tier 0 — National Apex, Watchtower & Audit">
+                <option value="NDMA-APEX">NDMA Apex Authority (NDMA-APEX)</option>
+                <option value="NDMA-MON">NDMA Monitoring Watchtower (NDMA-MON)</option>
+                <option value="NDMA-AUD">NDMA WORM Audit Cell (NDMA-AUD)</option>
+                <option value="CDAC-ADMIN">C-DAC Platform Admin (CDAC-ADMIN)</option>
+                <option value="NIC-INFRA">NIC Cloud Infra Admin (NIC-INFRA)</option>
+              </optgroup>
+              <optgroup label="Tier 1 — State Command & Specialist Regulators">
+                <option value="SDMA-COM">State Commissioner — SDMA (SDMA-COM)</option>
+                <option value="SEOC-DUTY">SEOC Duty Officer (SEOC-DUTY)</option>
+                <option value="SEOC-MISSN">SEOC Mission Officer (SEOC-MISSN)</option>
+                <option value="IMD-OPS">IMD Meteorological Officer (IMD-OPS)</option>
+                <option value="DGCA-AUD">DGCA Airspace Auditor (DGCA-AUD)</option>
+                <option value="WPC-AUD">WPC RF Spectrum Auditor (WPC-AUD)</option>
+              </optgroup>
+              <optgroup label="Tier 2 — District, Police 112, Base Camp Desks & EMS">
+                <option value="DEOC-OPS">DEOC Operations Officer (DEOC-OPS)</option>
+                <option value="POL-112">112 ERSS Police Dispatcher (POL-112)</option>
+                <option value="BC-IC">Base Camp Incident Commander (BC-IC)</option>
+                <option value="BC-SWARM">Base Camp Swarm Operator (BC-SWARM)</option>
+                <option value="BC-RESCUE">Base Camp Rescue Coordinator (BC-RESCUE)</option>
+                <option value="BC-ROUTE">Base Camp Route Officer (BC-ROUTE)</option>
+                <option value="BC-COMMS">Base Camp Comms Mesh Officer (BC-COMMS)</option>
+                <option value="BC-LIAISON">Base Camp Inter-Agency Liaison (BC-LIAISON)</option>
+                <option value="MED-COORD">Medical Coordinator / 108 EMS (MED-COORD)</option>
+              </optgroup>
+              <optgroup label="Tier 3 — Field Command & First Responders">
+                <option value="FLD-CMDR">Field Commander — NDRF/SDRF (FLD-CMDR)</option>
+                <option value="FLD-RES">First Responder Rescuer (FLD-RES)</option>
+              </optgroup>
+            </select>
+          </div>
+
+          <div id="roleInfoBox" class="mb-4 p-3.5 rounded-xl border border-slate-200 bg-slate-50 text-xs">
+            <div class="flex justify-between items-start mb-1.5">
+              <div>
+                <div id="roleLabelText" class="font-bold text-slate-900 text-sm"></div>
+                <div id="roleOrgText" class="text-slate-600 font-medium"></div>
+              </div>
+              <span id="roleTierBadge" class="tier-badge"></span>
+            </div>
+            <div id="roleCommandText" class="text-[11px] text-emerald-800 font-semibold bg-emerald-50 border border-emerald-200 rounded p-2 mt-2"></div>
+            <div id="roleRouteText" class="text-[11px] text-slate-500 font-mono mt-1.5"></div>
+          </div>
+
+          <div class="mb-5">
+            <label class="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">Security PIN</label>
+            <input id="pinInput" type="password" inputmode="numeric" maxlength="8" placeholder="••••"
+              class="w-full bg-white border border-slate-300 text-slate-900 rounded-xl px-4 py-2.5 text-lg font-mono tracking-[0.4em] text-center focus:outline-none focus:ring-2 focus:ring-emerald-600">
+          </div>
+
+          <div id="errorBox" class="hidden mb-4 p-3 bg-rose-50 border border-rose-300 rounded-xl text-xs text-rose-800 font-semibold">
+            🚨 Invalid credentials. Check selected role and security PIN.
+          </div>
+
+          <button type="submit" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-3 rounded-xl transition text-sm shadow-md">
+            🔑 <span id="loginBtnText">Authenticate &amp; Launch Separated Frontend</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- Right: All 22 Separated Frontends Quick-Launch Grid (7 cols) -->
+      <div class="lg:col-span-7 bg-white border border-slate-300 rounded-2xl p-6 shadow-lg">
+        <div class="flex justify-between items-center mb-4 pb-3 border-b border-slate-100">
+          <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">⚡ Direct Launch — All 22 Separated Agency Frontends</h2>
+          <span class="text-[11px] bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full font-bold">Role : PIN</span>
+        </div>
+
+        <div id="quickGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 text-[11px]">
+          <!-- Populated dynamically from /app.js -->
+        </div>
+      </div>
+
+    </div>
+
+    <p class="mt-6 text-center text-xs text-slate-500 font-medium">ResQAnBeeX v2.0 • Decoupled Frontend Architecture • NIC Sovereign Cloud • DPDP Act 2023 Compliant</p>
+  </div>
+
+  <script src="/shared/resq-sdk.js"></script>
+  <script src="/apps/portal-login/app.js"></script>
+</body>
+</html>

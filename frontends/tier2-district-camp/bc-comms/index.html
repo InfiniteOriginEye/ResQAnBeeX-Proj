@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Base Camp Comms & 5G Mesh Officer | ResQAnBeeX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/shared/theme.css">
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
+
+  <header class="bg-sky-800 border-b border-sky-900 px-6 py-3 flex justify-between items-center text-white shadow-sm">
+    <div class="flex items-center space-x-3">
+      <div class="bg-white text-sky-800 font-black px-2.5 py-1 rounded">ResQAnBeeX</div>
+      <div>
+        <span class="font-bold text-white text-base">5G Self-Healing Mesh &amp; Communications Desk (M9)</span>
+        <span class="ml-2 text-xs text-sky-100 font-medium">BC-COMMS | Tactical Relay Drone Deployment, Dead Zones &amp; Comms Bus</span>
+      </div>
+    </div>
+    <div class="flex items-center space-x-3 text-xs">
+      <span id="clock" class="font-mono text-sky-100 bg-sky-900/50 px-2 py-1 rounded">--:--:-- UTC</span>
+      <span class="bg-white text-sky-800 font-bold px-3 py-1 rounded-full">📡 BC-COMMS</span>
+      <button onclick="ResQ.logout()" class="text-sky-100 hover:text-white underline font-semibold ml-2">⏻ Logout</button>
+    </div>
+  </header>
+
+  <div id="pipelineRibbon"></div>
+
+  <main class="flex-1 p-6 grid grid-cols-12 gap-6">
+    <section class="col-span-12 lg:col-span-7 space-y-4">
+      <div class="bg-white border-2 border-sky-300 rounded-xl p-4 shadow-sm">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-sky-900">⚡ COMMAND: M9 Active 5G Mesh Topology &amp; Relay Deployment</h2>
+          <span id="meshHealthBadge" class="bg-emerald-100 text-emerald-800 text-[10px] px-2 py-0.5 rounded font-bold">--</span>
+        </div>
+        <div id="meshNodesList" class="space-y-2 text-xs mb-4">Loading topology…</div>
+        <div class="p-3 bg-amber-50 border border-amber-200 rounded-lg flex justify-between items-center text-xs">
+          <div>
+            <div class="font-bold text-amber-950">⚠️ Dead Zone Detected: Meppadi Valley Blindspot (Grid KM-4)</div>
+            <div class="text-[11px] text-slate-700">Vellarimala ridge shadow attenuating Legion Beta RSSI (-82 dBm)</div>
+          </div>
+          <button onclick="deployRelay()" class="bg-sky-700 hover:bg-sky-800 text-white px-3 py-1.5 rounded font-bold shrink-0">🛸 Deploy Relay Drone</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="col-span-12 lg:col-span-5 space-y-4">
+      <div class="bg-sky-50 border border-sky-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-sky-900 mb-2">👁️ EXTRA CONTEXT: WPC Spectrum Bands (R1) &amp; Ground Squad Coverage (M7)</h3>
+        <div id="wpcTeamsContext" class="space-y-2 text-xs"></div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-2">⚡ COMMAND: Inter-Desk Tactical Comms Broadcast</h3>
+        <div class="flex gap-2">
+          <input id="commsMsg" type="text" placeholder="Broadcast tactical radio update…" class="flex-1 border border-slate-300 rounded p-2 text-xs">
+          <button onclick="sendBroadcast()" class="bg-slate-800 text-white px-3 rounded text-xs font-bold">Send</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/shared/resq-sdk.js"></script>
+  <script>
+    window.RESQ_DEFAULT_ROLE = "BC-COMMS";
+
+    async function deployRelay() {
+      const r = await ResQ.apiFetch("/api/v1/mesh/relays/deploy", {
+        method: "POST",
+        body: JSON.stringify({ relay_drone_id: "RELAY-DRONE-02", target_sector: "MEPPADI_VALLEY", assigned_lat: 11.5140, assigned_lng: 76.1285, altitude_m: 140.0, operator_id: "BC_COMMS_01" })
+      });
+      ResQ.showToast(`Relay ${r.node.id} deployed & ONLINE`, "success");
+      loadComms();
+    }
+
+    async function sendBroadcast() {
+      const msg = document.getElementById("commsMsg").value.trim();
+      if (!msg) return;
+      await ResQ.apiFetch("/api/v1/comms/broadcast", {
+        method: "POST",
+        body: JSON.stringify({ sender_role: "BC-COMMS", sender_id: "BC_COMMS_01", message: msg, priority: "NORMAL" })
+      });
+      document.getElementById("commsMsg").value = "";
+      ResQ.showToast("Comms broadcast sent across mesh", "success");
+    }
+
+    async function loadComms() {
+      const [_, mesh, wpc, teams] = await Promise.all([
+        ResQ.renderPipelineRibbon("pipelineRibbon", "BC-COMMS"),
+        ResQ.apiFetch("/api/v1/mesh/topology"),
+        ResQ.apiFetch("/api/v1/wpc/spectrum-status"),
+        ResQ.apiFetch("/api/v1/field/teams")
+      ]);
+
+      document.getElementById("meshHealthBadge").innerText = `${mesh.mesh_health} (${mesh.avg_rssi_dbm} dBm)`;
+      document.getElementById("meshNodesList").innerHTML = mesh.nodes.map(n => `
+        <div class="p-2.5 bg-slate-50 border rounded flex justify-between items-center">
+          <div><div class="font-bold">${n.name || n.id}</div><div class="text-[10px] text-slate-600">${n.role} • Hop ${n.hop || 1}</div></div>
+          <span class="font-mono font-bold ${n.rssi_dbm > -75 ? 'text-emerald-700' : 'text-amber-700'}">${n.rssi_dbm} dBm</span>
+        </div>`).join("");
+
+      document.getElementById("wpcTeamsContext").innerHTML = `
+        <div class="p-2 bg-white border border-sky-200 rounded"><strong>WPC Approved Bands:</strong> ${wpc.channels.length} channels clear (Noise ${wpc.interference_floor_dbm} dBm)</div>
+        <div class="p-2 bg-white border border-sky-200 rounded"><strong>M7 Ground Radio Checks:</strong> ${teams.teams.map(t => `${t.name.split(" ")[0]} (${t.radio_channel})`).join(" • ")}</div>`;
+    }
+
+    window.onload = () => {
+      ResQ.guardSession("BC-COMMS");
+      ResQ.startClock();
+      loadComms();
+      setInterval(loadComms, 12000);
+    };
+  </script>
+</body>
+</html>

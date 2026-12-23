@@ -1,0 +1,17 @@
+{
+  "name": "@resqanbeex/adapters",
+  "version": "1.0.0",
+  "private": true,
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@resqanbeex/schemas": "workspace:*",
+    "@resqanbeex/event-backbone": "workspace:*",
+    "axios": "^1.6.8"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.5"
+  }
+}

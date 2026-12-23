@@ -1,0 +1,17 @@
+{
+  "name": "@resqanbeex/audit-lake-service",
+  "version": "1.0.0",
+  "private": true,
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@resqanbeex/schemas": "workspace:*",
+    "@resqanbeex/event-backbone": "workspace:*",
+    "minio": "^7.1.3"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.5"
+  }
+}

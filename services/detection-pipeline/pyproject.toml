@@ -1,0 +1,13 @@
+[project]
+name = "resqanbeex-detection-pipeline"
+version = "1.0.0"
+description = "Computer Vision, Thermal and Audio Edge Detection & Fusion Service"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.111.0",
+    "uvicorn>=0.30.0",
+    "torch>=2.2.0",
+    "opencv-python-headless>=4.9.0",
+    "onnxruntime>=1.18.0",
+    "numpy>=1.26.0",
+]

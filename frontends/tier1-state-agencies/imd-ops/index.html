@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IMD Meteorological Console | ResQAnBeeX</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/shared/theme.css">
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
+
+  <header class="bg-cyan-800 border-b border-cyan-900 px-6 py-3 flex justify-between items-center text-white shadow-sm">
+    <div class="flex items-center space-x-3">
+      <div class="bg-white text-cyan-800 font-black px-2.5 py-1 rounded">ResQAnBeeX</div>
+      <div>
+        <span class="font-bold text-white text-base">IMD Hydro-Meteorological Hazard Console</span>
+        <span class="ml-2 text-xs text-cyan-100 font-medium">IMD-OPS | DWR Doppler Radar, AWS, CWC River Gauges &amp; CAP 1.2 Feed</span>
+      </div>
+    </div>
+    <div class="flex items-center space-x-3 text-xs">
+      <span id="clock" class="font-mono text-cyan-100 bg-cyan-900/50 px-2 py-1 rounded">--:--:-- UTC</span>
+      <span class="bg-white text-cyan-800 font-bold px-3 py-1 rounded-full">🌧️ IMD-OPS</span>
+      <button onclick="ResQ.logout()" class="text-cyan-100 hover:text-white underline font-semibold ml-2">⏻ Logout</button>
+    </div>
+  </header>
+
+  <div id="pipelineRibbon"></div>
+
+  <main class="flex-1 p-6 grid grid-cols-12 gap-6">
+    <!-- Left (6 cols): Commanded CAP 1.2 Publisher + AWS -->
+    <section class="col-span-12 lg:col-span-6 space-y-4">
+      <div class="bg-white border-2 border-cyan-300 rounded-xl p-4 shadow-sm">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-900 mb-3">⚡ COMMAND: CAP 1.2 Multi-Hazard Alert Publisher (M1 Trigger)</h2>
+        <div class="grid grid-cols-2 gap-3 text-xs mb-3">
+          <div>
+            <label class="font-semibold block mb-1">Category</label>
+            <select id="capCategory" class="w-full border border-slate-300 rounded p-2"><option>Met</option><option>Geo</option><option>Safety</option></select>
+          </div>
+          <div>
+            <label class="font-semibold block mb-1">Severity</label>
+            <select id="capSeverity" class="w-full border border-slate-300 rounded p-2"><option>Extreme</option><option>Severe</option><option>Moderate</option></select>
+          </div>
+        </div>
+        <div class="mb-3 text-xs">
+          <label class="font-semibold block mb-1">Rainfall Intensity: <span id="rainVal" class="text-cyan-800 font-bold">148 mm/hr</span></label>
+          <input id="rainSlider" type="range" min="10" max="200" value="148" oninput="document.getElementById('rainVal').innerText=this.value+' mm/hr'" class="w-full accent-cyan-700">
+        </div>
+        <textarea id="capAdvisory" rows="2" class="w-full border border-slate-300 rounded p-2 text-xs mb-3">Extreme rainfall recorded at Lakkidi AWS. Chaliyar River exceeding danger mark. Recommend severe-weather drone ROE ceiling (60m).</textarea>
+        <button onclick="publishCap()" class="w-full bg-cyan-700 hover:bg-cyan-800 text-white font-bold py-2.5 rounded-lg text-xs">📡 Publish CAP 1.2 Alert to SEOC &amp; NDMA</button>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-2">🌧️ AWS Automated Rain Gauge &amp; CWC River Stages</h3>
+        <div id="awsCwcBox" class="space-y-2 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- Right (6 cols): Extra Pipeline ROE Impact + Radar Map -->
+    <aside class="col-span-12 lg:col-span-6 space-y-4">
+      <div class="bg-sky-50 border border-sky-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-sky-900 mb-2">👁️ EXTRA CONTEXT (DOWNSTREAM): Impact of IMD Alerts on M2 Triage &amp; M3 Swarm ROE</h3>
+        <div id="roeImpactBox" class="text-xs text-slate-800 space-y-1"></div>
+        <div class="text-[11px] text-slate-500 mt-2 italic">DPDP Air-Gap: Victim GPS coordinates and medical records are strictly withheld from IMD.</div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-2">🗺️ DWR Kochi S-Band Catchment Hazard Map</h3>
+        <div id="imdMap" style="height:260px;"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/shared/resq-sdk.js"></script>
+  <script>
+    window.RESQ_DEFAULT_ROLE = "IMD-OPS";
+
+    async function publishCap() {
+      const res = await ResQ.apiFetch("/api/v1/imd/cap-alert", {
+        method: "POST",
+        body: JSON.stringify({
+          category: document.getElementById("capCategory").value,
+          severity: document.getElementById("capSeverity").value,
+          rainfall_mm_hr: parseFloat(document.getElementById("rainSlider").value),
+          advisory: document.getElementById("capAdvisory").value
+        })
+      });
+      ResQ.showToast(`CAP Alert ${res.id} Published → ${res.roe_impact}`, "warning");
+      loadIMD();
+    }
+
+    async function loadIMD() {
+      const [pipe, radar] = await Promise.all([
+        ResQ.renderPipelineRibbon("pipelineRibbon", "IMD-OPS"),
+        ResQ.apiFetch("/api/v1/imd/radar-data")
+      ]);
+
+      document.getElementById("awsCwcBox").innerHTML =
+        radar.aws_stations.slice(0, 3).map(s => `<div class="p-2 bg-rose-50 border border-rose-200 rounded flex justify-between"><span><strong>${s.station}</strong></span><span class="font-bold text-rose-800">${s.rainfall_intensity_mm_hr} mm/hr</span></div>`).join("") +
+        radar.cwc_river_gauges.slice(0, 2).map(r => `<div class="p-2 bg-amber-50 border border-amber-200 rounded flex justify-between"><span>🌊 ${r.river} (${r.gauge_station})</span><span class="font-bold text-amber-900">${r.level_m}m / Danger ${r.danger_level_m}m</span></div>`).join("");
+
+      if (pipe && pipe.extra_insights) {
+        document.getElementById("roeImpactBox").innerHTML = `
+          <div><strong>Active Swarm ROE Policy Impact:</strong> ${pipe.extra_insights.weather_roe_status}</div>
+          <div><strong>Current Permitted Drone Ceiling:</strong> ${pipe.extra_insights.active_roe_ceiling_m}m AGL</div>
+          <div><strong>GSI Landslide Trigger Index:</strong> ${radar.gsi_landslide_susceptibility.trigger_probability} (Slope Saturation ${radar.gsi_landslide_susceptibility.critical_slope_saturation_pct}%)</div>`;
+      }
+    }
+
+    window.onload = () => {
+      ResQ.guardSession("IMD-OPS");
+      ResQ.startClock();
+      const map = L.map("imdMap").setView([11.528, 76.14], 11);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OSM" }).addTo(map);
+      L.circle([11.528, 76.168], { radius: 4500, color: "#0284c7", fillOpacity: 0.25 }).addTo(map).bindPopup("Severe Rain Cell (148 mm/hr)");
+      loadIMD();
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SEOC Duty Officer (Intake & AI Triage) | ResQAnBeeX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/shared/theme.css">
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
+
+  <header class="bg-blue-900 border-b border-blue-800 px-6 py-3 flex justify-between items-center text-white shadow-md">
+    <div class="flex items-center space-x-3">
+      <div class="bg-white text-blue-900 font-black px-3 py-1 rounded text-sm">ResQAnBeeX</div>
+      <div>
+        <span class="font-bold text-white text-base">SEOC Duty Officer — Incident Intake &amp; AI Triage Desk (M1 / M2)</span>
+        <span class="ml-2 text-xs text-blue-200 font-medium">SEOC-DUTY | Cluster Deduplication, XGBoost Scoring &amp; Demand Synthesis</span>
+      </div>
+    </div>
+    <div class="flex items-center space-x-3 text-xs">
+      <span id="clock" class="font-mono text-blue-200 bg-blue-950 px-2.5 py-1 rounded">--:--:-- UTC</span>
+      <span class="bg-white text-blue-900 font-bold px-3 py-1 rounded-full">📥 SEOC-DUTY</span>
+      <button onclick="ResQ.logout()" class="text-blue-200 hover:text-white underline font-semibold ml-2">⏻ Logout</button>
+    </div>
+  </header>
+
+  <div id="pipelineRibbon"></div>
+
+  <main class="flex-1 p-6 grid grid-cols-12 gap-6">
+    <!-- Left (7 cols): Commanded M1 Cluster Queue & M2 Deterministic Triage Engine -->
+    <section class="col-span-12 lg:col-span-7 space-y-4">
+      <div class="bg-white border-2 border-blue-300 rounded-xl p-4 shadow-sm">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-blue-900 mb-3">⚡ COMMAND: M1 Spatial-Temporal Intake Clusters (112 CAD + DEOC + IMD)</h2>
+        <div id="clusterList" class="space-y-2.5 text-xs">Loading clusters…</div>
+      </div>
+
+      <div class="bg-white border-2 border-blue-300 rounded-xl p-4 shadow-sm">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-blue-900 mb-3">⚡ COMMAND: M2 Deterministic AI Triage &amp; Demand Generator (XGB-M2-v1.4)</h2>
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-3 text-xs mb-3">
+          <div><label class="font-semibold block mb-1">Scale (1-5)</label><input id="tScale" type="number" min="1" max="5" value="4" class="w-full border border-slate-300 rounded p-2"></div>
+          <div><label class="font-semibold block mb-1">Pop. Density</label><select id="tPop" class="w-full border border-slate-300 rounded p-2"><option>HIGH</option><option>CRITICAL</option><option>MEDIUM</option></select></div>
+          <div><label class="font-semibold block mb-1">Weather Risk (1-5)</label><input id="tWeather" type="number" min="1" max="5" value="5" class="w-full border border-slate-300 rounded p-2"></div>
+        </div>
+        <button onclick="runTriage()" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-2.5 rounded-lg text-xs">🤖 Compute Reproducible Triage Score &amp; Swarm Demand</button>
+        <div id="triageOut" class="hidden mt-3 p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs"></div>
+      </div>
+    </section>
+
+    <!-- Right (5 cols): Extra Upstream IMD Triggers & Downstream M3/M4 Progress -->
+    <aside class="col-span-12 lg:col-span-5 space-y-4">
+      <div class="bg-sky-50 border border-sky-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-sky-900 mb-2">👁️ EXTRA CONTEXT (UPSTREAM): Live IMD CAP 1.2 &amp; River Triggers</h3>
+        <div id="imdFeed" class="space-y-2 text-xs"></div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-2">👁️ EXTRA CONTEXT (DOWNSTREAM): M3 Mission SLA &amp; M4 Swarm Launch</h3>
+        <div id="downstreamStatus" class="space-y-2 text-xs"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/shared/resq-sdk.js"></script>
+  <script>
+    window.RESQ_DEFAULT_ROLE = "SEOC-DUTY";
+
+    async function decideCluster(id, decision) {
+      await ResQ.apiFetch(`/api/v1/intake/clusters/${id}/decide`, {
+        method: "POST",
+        body: JSON.stringify({ decision })
+      });
+      ResQ.showToast(`Cluster ${id} → ${decision}`, "success");
+      loadDuty();
+    }
+
+    async function runTriage() {
+      const payload = {
+        disaster_type: "LANDSLIDE",
+        scale: parseInt(document.getElementById("tScale").value),
+        population_density: document.getElementById("tPop").value,
+        weather_severity: parseInt(document.getElementById("tWeather").value),
+        structural_vulnerability: "CRITICAL",
+        access_cutoff: true,
+        reported_trapped_min: 12,
+        reported_trapped_max: 25
+      };
+      const res = await ResQ.apiFetch("/api/v1/triage/calculate", { method: "POST", body: JSON.stringify(payload) });
+      const box = document.getElementById("triageOut");
+      box.classList.remove("hidden");
+      box.innerHTML = `
+        <div class="font-bold text-blue-950 text-sm mb-1">Score: ${res.score}/100 [${res.severity_tier}]</div>
+        <div class="text-slate-700 mb-2">${res.ai_brief}</div>
+        <div class="font-mono text-[10px] text-slate-500 break-all">Hash: ${res.reproducibility_hash}</div>`;
+      ResQ.showToast(`M2 Triage Score: ${res.score} (${res.severity_tier})`, "info");
+    }
+
+    async function loadDuty() {
+      const [_, clusters, caps, sum, missions] = await Promise.all([
+        ResQ.renderPipelineRibbon("pipelineRibbon", "SEOC-DUTY"),
+        ResQ.apiFetch("/api/v1/intake/clusters"),
+        ResQ.apiFetch("/api/v1/imd/cap-alerts"),
+        ResQ.apiFetch("/api/v1/analytics/summary"),
+        ResQ.apiFetch("/api/v1/missions")
+      ]);
+
+      document.getElementById("clusterList").innerHTML = clusters.map(c => `
+        <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+          <div class="flex justify-between items-start">
+            <div>
+              <div class="font-bold text-slate-900">${c.cluster_id}: ${c.title}</div>
+              <div class="text-[11px] text-slate-600">Sources: ${c.sources.join(", ")} • Trust: <strong>${(c.trust_score*100).toFixed(0)}%</strong> • Est Trapped: ${c.estimated_trapped}</div>
+            </div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-900">${c.status}</span>
+          </div>
+          <div class="flex gap-2 mt-2">
+            <button onclick="decideCluster('${c.cluster_id}','ACCEPT')" class="bg-emerald-700 text-white px-2.5 py-1 rounded text-[11px] font-bold">✓ Accept to M3</button>
+            <button onclick="decideCluster('${c.cluster_id}','SPLIT')" class="bg-white border border-slate-300 px-2.5 py-1 rounded text-[11px] font-semibold">Split</button>
+            <button onclick="decideCluster('${c.cluster_id}','ESCALATE')" class="bg-amber-600 text-white px-2.5 py-1 rounded text-[11px] font-bold">Escalate</button>
+          </div>
+        </div>`).join("");
+
+      document.getElementById("imdFeed").innerHTML = caps.slice(-3).reverse().map(a => `
+        <div class="p-2.5 bg-white border border-sky-200 rounded-lg">
+          <div class="font-bold text-rose-800">${a.id} • ${a.severity} (${a.rainfall_mm_hr} mm/hr)</div>
+          <div class="text-[11px] text-slate-700 mt-0.5">${a.advisory}</div>
+        </div>`).join("");
+
+      document.getElementById("downstreamStatus").innerHTML = `
+        <div class="p-2.5 bg-slate-50 border rounded"><strong>M3 Missions Queued:</strong> ${missions.length} total (${sum.missions.pending} awaiting approval)</div>
+        <div class="p-2.5 bg-slate-50 border rounded"><strong>M4 Swarm Active Sorties:</strong> ${sum.drones.active_sortie} drones • Coverage ${sum.coverage.average_pct}%</div>
+        <div class="p-2.5 bg-slate-50 border rounded"><strong>M6/M8 Rescue Tally:</strong> ${sum.survivors.confirmed_safe}/${sum.survivors.total} confirmed safe</div>`;
+    }
+
+    window.onload = () => {
+      ResQ.guardSession("SEOC-DUTY");
+      ResQ.startClock();
+      loadDuty();
+      setInterval(loadDuty, 15000);
+    };
+  </script>
+</body>
+</html>

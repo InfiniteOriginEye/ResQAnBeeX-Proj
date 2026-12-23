@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SEOC Mission Officer (ROE & Dispatch) | ResQAnBeeX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/shared/theme.css">
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
+
+  <header class="bg-blue-800 border-b border-blue-900 px-6 py-3 flex justify-between items-center text-white shadow-md">
+    <div class="flex items-center space-x-3">
+      <div class="bg-white text-blue-900 font-black px-3 py-1 rounded text-sm">ResQAnBeeX</div>
+      <div>
+        <span class="font-bold text-white text-base">SEOC Mission &amp; ROE Officer Console (M3)</span>
+        <span class="ml-2 text-xs text-blue-200 font-medium">SEOC-MISSN | Mission Authoring, ROE Envelope Binding &amp; Approval</span>
+      </div>
+    </div>
+    <div class="flex items-center space-x-3 text-xs">
+      <span id="clock" class="font-mono text-blue-200 bg-blue-950 px-2.5 py-1 rounded">--:--:-- UTC</span>
+      <span class="bg-white text-blue-900 font-bold px-3 py-1 rounded-full">✅ SEOC-MISSN</span>
+      <button onclick="ResQ.logout()" class="text-blue-200 hover:text-white underline font-semibold ml-2">⏻ Logout</button>
+    </div>
+  </header>
+
+  <div id="pipelineRibbon"></div>
+
+  <main class="flex-1 p-6 grid grid-cols-12 gap-6">
+    <section class="col-span-12 lg:col-span-6 space-y-4">
+      <div class="bg-white border-2 border-blue-300 rounded-xl p-4 shadow-sm">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-blue-900 mb-3">⚡ COMMAND: Draft &amp; Bind ROE Mission Envelope (M3)</h2>
+        <div class="space-y-3 text-xs">
+          <input id="msnTitle" type="text" value="Meppadi Sector Alpha Saturation & Extraction" class="w-full border border-slate-300 rounded p-2 font-semibold">
+          <select id="roeSelect" class="w-full border border-slate-300 rounded p-2 font-medium"></select>
+          <div class="grid grid-cols-2 gap-2">
+            <select id="msnPrio" class="border border-slate-300 rounded p-2"><option value="HIGH">HIGH (15m SLA)</option><option value="CRITICAL">CRITICAL (5m SLA)</option></select>
+            <input id="msnSector" value="Chooralmala North" class="border border-slate-300 rounded p-2">
+          </div>
+          <button onclick="createMission()" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-2.5 rounded-lg">⚡ Create &amp; Queue ROE Mission</button>
+        </div>
+      </div>
+
+      <div class="bg-white border-2 border-blue-300 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-blue-900 mb-2">⚡ COMMAND: Pending &amp; Active Missions</h3>
+        <div id="missionsList" class="space-y-2 text-xs max-h-[260px] overflow-y-auto"></div>
+      </div>
+    </section>
+
+    <aside class="col-span-12 lg:col-span-6 space-y-4">
+      <div class="bg-amber-50 border border-amber-300 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-amber-900 mb-2">👁️ EXTRA CONTEXT (REGULATORY GATES): IMD Weather &amp; DGCA Airspace Ceiling</h3>
+        <div id="constraintBox" class="text-xs space-y-1.5 text-slate-800">Checking live weather &amp; NOTAM constraints…</div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-2">👁️ EXTRA CONTEXT: M2 AI Demand List vs. M4 Swarm Capacity</h3>
+        <div id="demandBox" class="grid grid-cols-2 gap-2 text-xs"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/shared/resq-sdk.js"></script>
+  <script>
+    window.RESQ_DEFAULT_ROLE = "SEOC-MISSN";
+
+    async function createMission() {
+      const payload = {
+        title: document.getElementById("msnTitle").value,
+        objective: "Autonomous debris void scan + ground squad dispatch",
+        assigned_teams: ["NDRF-Alpha-Team-2", "SDRF-Bravo-Team-1"],
+        sector: document.getElementById("msnSector").value,
+        priority: document.getElementById("msnPrio").value,
+        created_by: "SEOC-MISSN",
+        roe_template_id: document.getElementById("roeSelect").value
+      };
+      const m = await ResQ.apiFetch("/api/v1/missions", { method: "POST", body: JSON.stringify(payload) });
+      ResQ.showToast(`Mission ${m.id} created under ${m.roe_template.id}`, "success");
+      loadMissionDesk();
+    }
+
+    async function approveMission(id) {
+      await ResQ.apiFetch(`/api/v1/missions/${id}/approve`, {
+        method: "POST",
+        body: JSON.stringify({ actor_id: "SEOC_MISSION_OFFICER", reason: "ROE verified against IMD & DGCA constraints" })
+      });
+      ResQ.showToast(`Mission ${id} Approved for Base Camp Execution!`, "success");
+      loadMissionDesk();
+    }
+
+    async function loadMissionDesk() {
+      const [pipe, roes, missions, inc, dgca] = await Promise.all([
+        ResQ.renderPipelineRibbon("pipelineRibbon", "SEOC-MISSN"),
+        ResQ.apiFetch("/api/v1/roe/templates"),
+        ResQ.apiFetch("/api/v1/missions"),
+        ResQ.apiFetch("/api/v1/incidents"),
+        ResQ.apiFetch("/api/v1/dgca/airspace-status")
+      ]);
+
+      const sel = document.getElementById("roeSelect");
+      if (!sel.options.length) {
+        sel.innerHTML = roes.map(r => `<option value="${r.id}">${r.name} (Max ${r.max_altitude_m}m AGL)</option>`).join("");
+      }
+
+      if (pipe && pipe.extra_insights) {
+        document.getElementById("constraintBox").innerHTML = `
+          <div><strong>IMD Weather Gate:</strong> ${pipe.extra_insights.weather_roe_status}</div>
+          <div><strong>DGCA NOTAM Gate:</strong> ${dgca.tfr_active.tfr_id} • Ceiling ${dgca.tfr_active.ceiling_altitude_m_agl}m AGL • ${dgca.tfr_active.notam_reference}</div>`;
+      }
+
+      const dem = (inc[0] && inc[0].demand_list) || { ant_drones: 60, bee_drones: 60, med_drones: 16, human_rescue_teams: 4 };
+      document.getElementById("demandBox").innerHTML = Object.entries(dem).map(([k, v]) => `
+        <div class="p-2 bg-slate-50 border rounded flex justify-between"><span class="capitalize">${k.replace(/_/g, " ")}</span><strong>${v}</strong></div>`).join("");
+
+      document.getElementById("missionsList").innerHTML = missions.length ? missions.map(m => `
+        <div class="p-2.5 bg-slate-50 border rounded flex justify-between items-center">
+          <div>
+            <div class="font-bold">${m.id}: ${m.title}</div>
+            <div class="text-[10px] text-slate-600">${m.roe_template?.id || ""} • Status: <strong>${m.status}</strong></div>
+          </div>
+          ${m.status === "PENDING_APPROVAL" ? `<button onclick="approveMission('${m.id}')" class="bg-emerald-700 text-white px-2.5 py-1 rounded text-[11px] font-bold">✓ Approve</button>` : `<span class="text-emerald-700 font-bold text-[10px]">${m.status}</span>`}
+        </div>`).join("") : `<div class="text-slate-500 italic">No missions drafted yet.</div>`;
+    }
+
+    window.onload = () => {
+      ResQ.guardSession("SEOC-MISSN");
+      ResQ.startClock();
+      loadMissionDesk();
+      setInterval(loadMissionDesk, 15000);
+    };
+  </script>
+</body>
+</html>

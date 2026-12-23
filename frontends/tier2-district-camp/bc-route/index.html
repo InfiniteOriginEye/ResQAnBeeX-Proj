@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Base Camp Route Officer | ResQAnBeeX</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/shared/theme.css">
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
+
+  <header class="bg-teal-800 border-b border-teal-900 px-6 py-3 flex justify-between items-center text-white shadow-sm">
+    <div class="flex items-center space-x-3">
+      <div class="bg-white text-teal-800 font-black px-2.5 py-1 rounded">ResQAnBeeX</div>
+      <div>
+        <span class="font-bold text-white text-base">Hazard-Aware Safe-Path Route Workbench (M7)</span>
+        <span class="ml-2 text-xs text-teal-100 font-medium">BC-ROUTE | Geostable Ridge Corridors, Debris Bypass &amp; LZ Selection</span>
+      </div>
+    </div>
+    <div class="flex items-center space-x-3 text-xs">
+      <span id="clock" class="font-mono text-teal-100 bg-teal-900/50 px-2 py-1 rounded">--:--:-- UTC</span>
+      <span class="bg-white text-teal-800 font-bold px-3 py-1 rounded-full">🧭 BC-ROUTE</span>
+      <button onclick="ResQ.logout()" class="text-teal-100 hover:text-white underline font-semibold ml-2">⏻ Logout</button>
+    </div>
+  </header>
+
+  <div id="pipelineRibbon"></div>
+
+  <main class="flex-1 p-6 grid grid-cols-12 gap-6">
+    <section class="col-span-12 lg:col-span-7 space-y-4">
+      <div class="bg-white border-2 border-teal-300 rounded-xl p-4 shadow-sm">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-teal-900">⚡ COMMAND: Dynamic Safe Corridor Generator (M7)</h2>
+          <button onclick="computeRoute()" class="bg-teal-700 hover:bg-teal-800 text-white px-3 py-1.5 rounded text-xs font-bold">🧭 Compute Ridge Bypass Route</button>
+        </div>
+        <div id="routeMap" style="height:280px;"></div>
+        <div id="routeResult" class="mt-3 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs">Click "Compute Ridge Bypass Route" to generate geostable waypoints avoiding active mudflows.</div>
+      </div>
+    </section>
+
+    <aside class="col-span-12 lg:col-span-5 space-y-4">
+      <div class="bg-amber-50 border border-amber-300 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-amber-900 mb-2">👁️ EXTRA CONTEXT (M1/IMD): Live Slope Saturation &amp; River Hazard Constraints</h3>
+        <div id="hazardInputs" class="space-y-1.5 text-xs">Loading hydrological hazards…</div>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-2">👁️ EXTRA CONTEXT (M6): Target Survivor Coordinates</h3>
+        <div id="targetCoords" class="space-y-1.5 text-xs"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/shared/resq-sdk.js"></script>
+  <script>
+    window.RESQ_DEFAULT_ROLE = "BC-ROUTE";
+    let map, routeLine;
+
+    async function computeRoute() {
+      const res = await ResQ.apiFetch("/api/v1/routing/calculate", {
+        method: "POST",
+        body: JSON.stringify({
+          origin: { lat: 11.5120, lng: 76.1550, altitude_m: 800, name: "Forward Base Alpha" },
+          destination: { lat: 11.5315, lng: 76.1702, altitude_m: 820, name: "SURV-01 Ridge" },
+          avoid_hazards: true,
+          team_capability: "CONFINED_SPACE"
+        })
+      });
+      if (routeLine) map.removeLayer(routeLine);
+      const latlngs = res.waypoints.map(w => [w.lat, w.lng]);
+      routeLine = L.polyline(latlngs, { color: "#059669", weight: 4 }).addTo(map);
+      map.fitBounds(routeLine.getBounds(), { padding: [20, 20] });
+
+      document.getElementById("routeResult").innerHTML = `
+        <div class="font-bold text-emerald-950">${res.name} (${res.clearance_status})</div>
+        <div class="text-slate-700 mt-1">Safety Index: <strong>${res.safety_index}</strong> • Distance: <strong>${res.total_distance_m}m</strong> • ETA: <strong>${res.estimated_transit_mins} mins</strong></div>
+        <div class="text-[11px] text-rose-800 mt-1">Hazards Bypassed: ${res.hazards_bypassed.join(", ") || "None"}</div>`;
+      ResQ.showToast(`Safe corridor plotted (Safety: ${res.safety_index})`, "success");
+    }
+
+    async function loadRouteContext() {
+      const [_, radar, survs] = await Promise.all([
+        ResQ.renderPipelineRibbon("pipelineRibbon", "BC-ROUTE"),
+        ResQ.apiFetch("/api/v1/imd/radar-data"),
+        ResQ.apiFetch("/api/v1/survivors")
+      ]);
+      document.getElementById("hazardInputs").innerHTML = `
+        <div><strong>Slope Saturation:</strong> ${radar.gsi_landslide_susceptibility.critical_slope_saturation_pct}% (Trigger Risk: ${radar.gsi_landslide_susceptibility.trigger_probability})</div>
+        <div><strong>Chaliyar River:</strong> ${radar.cwc_river_gauges[0].level_m}m (RED FLOOD STAGE — Avoid riverbank paths)</div>`;
+      document.getElementById("targetCoords").innerHTML = survs.map(s => `
+        <div class="p-2 bg-slate-50 border rounded flex justify-between font-mono text-[11px]"><span>${s.id} (${s.urgency})</span><span>${s.lat}, ${s.lng}</span></div>`).join("");
+    }
+
+    window.onload = () => {
+      ResQ.guardSession("BC-ROUTE");
+      ResQ.startClock();
+      map = L.map("routeMap").setView([11.524, 76.163], 13);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OSM" }).addTo(map);
+      L.circle([11.528, 76.1685], { radius: 500, color: "#dc2626", fillOpacity: 0.2 }).addTo(map).bindPopup("HAZ-001 Active Debris Channel");
+      loadRouteContext();
+    };
+  </script>
+</body>
+</html>

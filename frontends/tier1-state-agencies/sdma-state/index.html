@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SDMA State Commissioner | ResQAnBeeX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/shared/theme.css">
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
+
+  <header class="bg-blue-950 border-b border-blue-900 px-6 py-3 flex justify-between items-center text-white shadow-md">
+    <div class="flex items-center space-x-3">
+      <div class="bg-blue-600 font-black px-3 py-1 rounded text-sm">ResQAnBeeX</div>
+      <div>
+        <span class="font-bold text-white text-base">State Disaster Management Authority (SDMA Commissioner)</span>
+        <span class="ml-2 text-xs text-blue-200 font-medium">SDMA-COM | Apex State Mission Sign-Off, Interagency Command &amp; M10 SITREP</span>
+      </div>
+    </div>
+    <div class="flex items-center space-x-3 text-xs">
+      <span id="clock" class="font-mono text-blue-200 bg-blue-900 px-2.5 py-1 rounded">--:--:-- UTC</span>
+      <span class="bg-white text-blue-900 font-bold px-3 py-1 rounded-full">🏛️ SDMA-COM</span>
+      <button onclick="ResQ.logout()" class="text-blue-200 hover:text-white underline font-semibold ml-2">⏻ Logout</button>
+    </div>
+  </header>
+
+  <div id="pipelineRibbon"></div>
+
+  <main class="flex-1 p-6 grid grid-cols-12 gap-6">
+    <!-- Left (7 cols): Extra Multi-District & Shelter Census Context -->
+    <section class="col-span-12 lg:col-span-7 space-y-4">
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800">👁️ EXTRA CONTEXT: Multi-District Threat Matrix &amp; Inter-Agency Force</h2>
+          <span class="text-[10px] bg-sky-100 text-sky-900 px-2 py-0.5 rounded font-bold">STATE-WIDE COP</span>
+        </div>
+        <div id="districtsGrid" class="grid grid-cols-2 md:grid-cols-4 gap-2.5 text-xs mb-4"></div>
+        <div id="interagencyBar" class="grid grid-cols-2 md:grid-cols-3 gap-2 text-[11px] bg-slate-50 p-3 rounded-lg border border-slate-200"></div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-3">👁️ EXTRA CONTEXT: Relief Camps &amp; M8 Medical Capacity (<span id="totalOccupants">--</span> Sheltered)</h3>
+        <div id="sheltersGrid" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- Right (5 cols): Commanded Mission Sign-off & Official State SITREP -->
+    <aside class="col-span-12 lg:col-span-5 space-y-4">
+      <div class="bg-white border-2 border-blue-300 rounded-xl p-4 shadow-sm">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-blue-900 mb-3">⚡ COMMAND: State Apex Mission Sign-Off (M3)</h2>
+        <div id="missionsQueue" class="space-y-2 text-xs max-h-[220px] overflow-y-auto"></div>
+      </div>
+
+      <div class="bg-white border-2 border-blue-300 rounded-xl p-4 shadow-sm">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-blue-900 mb-2">⚡ COMMAND: Official State SITREP &amp; NDMA Dispatch (M10)</h2>
+        <textarea id="sitrepInput" rows="3" class="w-full bg-white border border-slate-300 rounded-lg p-2.5 text-xs mb-2" placeholder="Issue official State Government SITREP to NDMA Apex, DEOC &amp; Press Cell…">KSDMA State Executive Committee confirms Level-2 Mobilization in Wayanad. 14 relief camps sheltering 1,840 citizens. Swarm operations &amp; ALH Medivac authorized.</textarea>
+        <button onclick="publishSitrep()" class="w-full bg-blue-800 hover:bg-blue-900 text-white font-bold py-2.5 rounded-lg text-xs">📢 Sign &amp; Broadcast Official State SITREP</button>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/shared/resq-sdk.js"></script>
+  <script>
+    window.RESQ_DEFAULT_ROLE = "SDMA-COM";
+
+    async function approveMission(id) {
+      await ResQ.apiFetch(`/api/v1/missions/${id}/approve`, {
+        method: "POST",
+        body: JSON.stringify({ actor_id: "SDMA_COMMISSIONER", reason: "State Apex Sign-off Granted" })
+      });
+      ResQ.showToast(`Mission ${id} Approved by SDMA Commissioner`, "success");
+      loadSDMA();
+    }
+
+    async function publishSitrep() {
+      const msg = document.getElementById("sitrepInput").value.trim();
+      if (!msg) return;
+      await ResQ.apiFetch("/api/v1/comms/broadcast", {
+        method: "POST",
+        body: JSON.stringify({ sender_role: "SDMA-COM", sender_id: "KSDMA_COMMISSIONER", message: msg, priority: "URGENT" })
+      });
+      ResQ.showToast("Official State SITREP broadcast to NDMA & Camp IC!", "success");
+    }
+
+    async function loadSDMA() {
+      const [_, dists, shelt, missions] = await Promise.all([
+        ResQ.renderPipelineRibbon("pipelineRibbon", "SDMA-COM"),
+        ResQ.apiFetch("/api/v1/state/districts"),
+        ResQ.apiFetch("/api/v1/state/shelters"),
+        ResQ.apiFetch("/api/v1/missions")
+      ]);
+
+      document.getElementById("districtsGrid").innerHTML = dists.districts.map(d => `
+        <div class="p-2.5 rounded-lg border ${d.status.includes('RED') ? 'bg-rose-50 border-rose-200' : 'bg-amber-50 border-amber-200'}">
+          <div class="font-bold text-slate-900">${d.district}</div>
+          <div class="text-[10px] font-bold">${d.status} • ${d.rainfall_24h_mm}mm</div>
+          <div class="text-[10px] text-slate-600 mt-1">${d.teams_deployed} Teams • ${d.relief_camps} Camps</div>
+        </div>`).join("");
+
+      const ia = dists.interagency_unified_command;
+      document.getElementById("interagencyBar").innerHTML = Object.entries(ia).map(([k, v]) => `
+        <div><strong class="uppercase text-slate-700">${k.replace(/_/g, ' ')}:</strong> <span class="text-emerald-800 font-bold">${v.status}</span></div>`).join("");
+
+      document.getElementById("totalOccupants").innerText = shelt.total_occupants;
+      document.getElementById("sheltersGrid").innerHTML = shelt.camps.map(c => `
+        <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-lg">
+          <div class="font-bold text-slate-900">${c.name}</div>
+          <div class="text-[11px] text-slate-600">Occupants: <strong>${c.current_headcount}/${c.capacity}</strong> • Food/Water: ${c.food_water_stock_days}d</div>
+        </div>`).join("");
+
+      document.getElementById("missionsQueue").innerHTML = missions.length ? missions.map(m => `
+        <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-lg flex justify-between items-center">
+          <div>
+            <div class="font-bold text-slate-900">${m.id} — ${m.title}</div>
+            <div class="text-[10px] text-slate-600">ROE: ${m.roe_template?.id || 'Standard'} • Status: <strong>${m.status}</strong></div>
+          </div>
+          ${m.status === 'PENDING_APPROVAL' ? `<button onclick="approveMission('${m.id}')" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1 rounded text-[11px] font-bold">✓ Approve</button>` : `<span class="text-[10px] font-bold text-emerald-700">${m.status}</span>`}
+        </div>`).join("") : `<div class="text-slate-500 italic">No missions pending State sign-off.</div>`;
+    }
+
+    window.onload = () => {
+      ResQ.guardSession("SDMA-COM");
+      ResQ.startClock();
+      loadSDMA();
+      setInterval(loadSDMA, 15000);
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DEOC District Operations | ResQAnBeeX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/shared/theme.css">
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
+
+  <header class="bg-sky-900 border-b border-sky-800 px-6 py-3 flex justify-between items-center text-white shadow-md">
+    <div class="flex items-center space-x-3">
+      <div class="bg-white text-sky-900 font-black px-3 py-1 rounded text-sm">ResQAnBeeX</div>
+      <div>
+        <span class="font-bold text-white text-base">District Emergency Operations Centre (DEOC Kalpetta)</span>
+        <span class="ml-2 text-xs text-sky-200 font-medium">DEOC-OPS | Wayanad DDMA Ground Intake, Infra Breaches &amp; Volunteers</span>
+      </div>
+    </div>
+    <div class="flex items-center space-x-3 text-xs">
+      <span id="clock" class="font-mono text-sky-200 bg-sky-950 px-2.5 py-1 rounded">--:--:-- UTC</span>
+      <span class="bg-white text-sky-900 font-bold px-3 py-1 rounded-full">🏢 DEOC-OPS</span>
+      <button onclick="ResQ.logout()" class="text-sky-200 hover:text-white underline font-semibold ml-2">⏻ Logout</button>
+    </div>
+  </header>
+
+  <div id="pipelineRibbon"></div>
+
+  <main class="flex-1 p-6 grid grid-cols-12 gap-6">
+    <!-- Left (6 cols): Commanded District Intake & Infra -->
+    <section class="col-span-12 lg:col-span-6 space-y-4">
+      <div class="bg-white border-2 border-sky-300 rounded-xl p-4 shadow-sm">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-sky-900 mb-3">⚡ COMMAND: Submit Ground Incident to SEOC Intake (M1)</h2>
+        <div class="space-y-2.5 text-xs">
+          <input id="incTitle" type="text" value="Chooralmala Ward 4 Residential Cluster Cutoff" class="w-full border border-slate-300 rounded p-2 font-medium">
+          <div class="grid grid-cols-3 gap-2">
+            <input id="incLat" type="number" step="0.0001" value="11.5280" class="border border-slate-300 rounded p-2 font-mono">
+            <input id="incLon" type="number" step="0.0001" value="76.1685" class="border border-slate-300 rounded p-2 font-mono">
+            <input id="incTrapped" type="text" value="4-8" class="border border-slate-300 rounded p-2" placeholder="Est. trapped">
+          </div>
+          <button onclick="submitIntake()" class="w-full bg-sky-700 hover:bg-sky-800 text-white font-bold py-2.5 rounded-lg">📤 Push Requisition to State SEOC</button>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-2">🚧 Taluk &amp; Critical Infrastructure Breaches</h3>
+        <div id="infraList" class="space-y-2 text-xs">Loading…</div>
+      </div>
+    </section>
+
+    <!-- Right (6 cols): Extra Downstream M3/M7/M8 Context + Volunteers -->
+    <aside class="col-span-12 lg:col-span-6 space-y-4">
+      <div class="bg-sky-50 border border-sky-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-sky-900 mb-2">👁️ EXTRA CONTEXT (DOWNSTREAM): SEOC Mission Approval &amp; M7/M8 Dispatch</h3>
+        <div id="downstreamDistrict" class="space-y-2 text-xs"></div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-2">🤝 District Volunteer Corps &amp; Liaison Status</h3>
+        <div id="volunteersBox" class="grid grid-cols-2 gap-2 text-xs"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/shared/resq-sdk.js"></script>
+  <script>
+    window.RESQ_DEFAULT_ROLE = "DEOC-OPS";
+
+    async function submitIntake() {
+      const c = await ResQ.apiFetch("/api/v1/intake/report", {
+        method: "POST",
+        body: JSON.stringify({
+          title: document.getElementById("incTitle").value,
+          source_channel: "DEOC_FORM",
+          lat: parseFloat(document.getElementById("incLat").value),
+          lng: parseFloat(document.getElementById("incLon").value),
+          estimated_trapped: document.getElementById("incTrapped").value
+        })
+      });
+      ResQ.showToast(`Intake ${c.cluster_id} queued for SEOC Duty Officer`, "success");
+      loadDistrict();
+    }
+
+    async function loadDistrict() {
+      const [_, infra, missions, teams, fleet] = await Promise.all([
+        ResQ.renderPipelineRibbon("pipelineRibbon", "DEOC-OPS"),
+        ResQ.apiFetch("/api/v1/district/infrastructure"),
+        ResQ.apiFetch("/api/v1/missions"),
+        ResQ.apiFetch("/api/v1/field/teams"),
+        ResQ.apiFetch("/api/v1/medical/transport-fleet")
+      ]);
+
+      document.getElementById("infraList").innerHTML = infra.infrastructure_breaches.map(b => `
+        <div class="p-2.5 rounded-lg border ${b.status === 'WASHED_AWAY' ? 'bg-rose-50 border-rose-200' : 'bg-amber-50 border-amber-200'}">
+          <div class="flex justify-between font-bold"><span>${b.asset}</span><span class="text-[10px]">${b.status}</span></div>
+          <div class="text-[11px] text-slate-700">${b.impact}</div>
+        </div>`).join("");
+
+      const v = infra.volunteer_corps;
+      document.getElementById("volunteersBox").innerHTML = `
+        <div class="p-2.5 bg-slate-50 border rounded">Aapda Mitra Trained: <strong>${v.aapda_mitra_trained}</strong></div>
+        <div class="p-2.5 bg-slate-50 border rounded">Civil Defense: <strong>${v.civil_defense_volunteers}</strong></div>
+        <div class="p-2.5 bg-slate-50 border rounded">HAM Radio Active: <strong>${v.ham_radio_stations_active}</strong></div>
+        <div class="p-2.5 bg-slate-50 border rounded">NGO Partners: <strong>${v.ngo_relief_partners.length}</strong></div>`;
+
+      document.getElementById("downstreamDistrict").innerHTML = `
+        <div class="p-2.5 bg-white border border-sky-200 rounded"><strong>M3 Missions Authorized:</strong> ${missions.length} active dispatches</div>
+        <div class="p-2.5 bg-white border border-sky-200 rounded"><strong>M7 Ground Units On-Site:</strong> ${teams.teams.length} Teams (${teams.teams.map(t => t.name.split(" ")[0]).join(", ")})</div>
+        <div class="p-2.5 bg-white border border-sky-200 rounded"><strong>M8 108 EMS &amp; Medivac:</strong> ${fleet.ambulances_108_als.length} Ambulances + ${fleet.air_medivac.length} Air Medivac Ready</div>`;
+    }
+
+    window.onload = () => {
+      ResQ.guardSession("DEOC-OPS");
+      ResQ.startClock();
+      loadDistrict();
+      setInterval(loadDistrict, 15000);
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Base Camp Swarm Operator | ResQAnBeeX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/shared/theme.css">
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
+
+  <header class="bg-emerald-800 border-b border-emerald-900 px-6 py-3 flex justify-between items-center text-white shadow-sm">
+    <div class="flex items-center space-x-3">
+      <div class="bg-white text-emerald-800 font-black px-2.5 py-1 rounded">ResQAnBeeX</div>
+      <div>
+        <span class="font-bold text-white text-base">Swarm Operator Desk (M4 Autonomous Fleet)</span>
+        <span class="ml-2 text-xs text-emerald-100 font-medium">BC-SWARM | Central Mother AI Proposals, Legions &amp; Battery Docks</span>
+      </div>
+    </div>
+    <div class="flex items-center space-x-3 text-xs">
+      <span id="clock" class="font-mono text-emerald-100 bg-emerald-900/60 px-2 py-1 rounded">--:--:-- UTC</span>
+      <span class="bg-white text-emerald-800 font-bold px-3 py-1 rounded-full">🛸 BC-SWARM</span>
+      <button onclick="ResQ.logout()" class="text-emerald-100 hover:text-white underline font-semibold ml-2">⏻ Logout</button>
+    </div>
+  </header>
+
+  <div id="pipelineRibbon"></div>
+
+  <main class="flex-1 p-6 grid grid-cols-12 gap-6">
+    <!-- Left (7 cols): Commanded Central Mother Proposals & Fleet Telemetry -->
+    <section class="col-span-12 lg:col-span-7 space-y-4">
+      <div class="bg-white border-2 border-emerald-400 rounded-xl p-4 shadow-sm">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-900">⚡ COMMAND: Central Mother AI Tactical Proposals (HITL)</h2>
+          <button onclick="toggleSim()" class="bg-emerald-700 text-white px-3 py-1 rounded text-xs font-bold">▶ Toggle Sorties</button>
+        </div>
+        <div id="proposalsList" class="space-y-2.5 text-xs">Loading proposals…</div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-3">🔋 GARUDA-01 &amp; Legion Dock Battery Telemetry</h3>
+        <div id="swarmFleetBox" class="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- Right (5 cols): Extra Context (M3 ROE Ceiling, IMD Rain, DGCA TFR, M5 Detections) -->
+    <aside class="col-span-12 lg:col-span-5 space-y-4">
+      <div class="bg-amber-50 border border-amber-300 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-amber-900 mb-2">👁️ EXTRA CONTEXT (GATES): M3 ROE Envelope + IMD Wind/Rain + DGCA TFR</h3>
+        <div id="envelopeBox" class="space-y-1.5 text-xs text-slate-800"></div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-2">👁️ EXTRA CONTEXT (M5): Live Sensor Detections from Swarm</h3>
+        <div id="detectionsFeed" class="space-y-2 text-xs max-h-[260px] overflow-y-auto"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/shared/resq-sdk.js"></script>
+  <script>
+    window.RESQ_DEFAULT_ROLE = "BC-SWARM";
+
+    async function decideProp(id, decision) {
+      await ResQ.apiFetch(`/api/v1/central-mother/proposals/${id}/decide`, {
+        method: "POST",
+        body: JSON.stringify({ actor_id: "BC_SWARM_OP", decision })
+      });
+      ResQ.showToast(`Proposal ${id} → ${decision}`, "success");
+      loadSwarm();
+    }
+
+    async function toggleSim() {
+      const r = await ResQ.apiFetch("/api/v1/simulation/toggle", { method: "POST" });
+      ResQ.showToast(r.simulation_running ? "Swarm Simulation Active" : "Swarm Simulation Paused", "info");
+    }
+
+    async function loadSwarm() {
+      const [pipe, props, sum, dgca, dets] = await Promise.all([
+        ResQ.renderPipelineRibbon("pipelineRibbon", "BC-SWARM"),
+        ResQ.apiFetch("/api/v1/central-mother/proposals"),
+        ResQ.apiFetch("/api/v1/analytics/summary"),
+        ResQ.apiFetch("/api/v1/dgca/airspace-status"),
+        ResQ.apiFetch("/api/v1/detections/stream")
+      ]);
+
+      document.getElementById("proposalsList").innerHTML = props.slice().reverse().map(p => `
+        <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+          <div class="flex justify-between font-bold text-slate-900">
+            <span>${p.id}: ${p.title} (${(p.confidence*100).toFixed(0)}%)</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">${p.status}</span>
+          </div>
+          <div class="text-[11px] text-slate-600 my-1">${p.rationale}</div>
+          ${p.status === "AWAITING_APPROVAL" ? `
+            <div class="flex gap-2 mt-2">
+              <button onclick="decideProp('${p.id}','ACCEPT')" class="bg-emerald-700 text-white px-3 py-1 rounded text-[11px] font-bold">✓ Accept</button>
+              <button onclick="decideProp('${p.id}','AMEND')" class="bg-amber-600 text-white px-3 py-1 rounded text-[11px] font-bold">✎ Amend</button>
+              <button onclick="decideProp('${p.id}','REJECT')" class="bg-rose-700 text-white px-3 py-1 rounded text-[11px] font-bold">✕ Reject</button>
+            </div>` : ""}
+        </div>`).join("");
+
+      document.getElementById("swarmFleetBox").innerHTML = `
+        <div class="p-2.5 bg-slate-50 border rounded text-center"><div class="text-[10px] text-slate-500">Active Sorties</div><div class="font-black text-emerald-700">${sum.drones.active_sortie}</div></div>
+        <div class="p-2.5 bg-slate-50 border rounded text-center"><div class="text-[10px] text-slate-500">Returning Dock</div><div class="font-black text-amber-700">${sum.drones.returning}</div></div>
+        <div class="p-2.5 bg-slate-50 border rounded text-center"><div class="text-[10px] text-slate-500">Avg Battery</div><div class="font-black text-sky-700">${sum.drones.avg_battery_pct}%</div></div>
+        <div class="p-2.5 bg-slate-50 border rounded text-center"><div class="text-[10px] text-slate-500">Avg Coverage</div><div class="font-black text-purple-700">${sum.coverage.average_pct}%</div></div>`;
+
+      const ex = pipe?.extra_insights || {};
+      document.getElementById("envelopeBox").innerHTML = `
+        <div><strong>M3 Weather Limit:</strong> ${ex.weather_roe_status || "Severe Rain Restricted"}</div>
+        <div><strong>Max Drone Ceiling:</strong> ${ex.active_roe_ceiling_m || 60}m AGL (DGCA TFR ${dgca.tfr_active.tfr_id})</div>
+        <div><strong>CCJ Runway Separation:</strong> ${dgca.civil_airway_buffers.distance_km} km Safe</div>`;
+
+      document.getElementById("detectionsFeed").innerHTML = dets.length ? dets.slice().reverse().map(d => `
+        <div class="p-2 bg-slate-50 border rounded flex justify-between">
+          <span><strong>${d.origin_drone}</strong> (${d.sensor_type})</span>
+          <span class="font-mono font-bold text-emerald-700">${(d.confidence*100).toFixed(0)}% conf</span>
+        </div>`).join("") : `<div class="text-slate-500 italic">Awaiting raw sensor hits from Legion Alpha/Beta…</div>`;
+    }
+
+    window.onload = () => {
+      ResQ.guardSession("BC-SWARM");
+      ResQ.startClock();
+      loadSwarm();
+      setInterval(loadSwarm, 10000);
+    };
+  </script>
+</body>
+</html>

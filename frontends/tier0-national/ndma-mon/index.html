@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NDMA Monitoring Watchtower | ResQAnBeeX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/shared/theme.css">
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
+
+  <header class="bg-purple-800 border-b border-purple-900 px-6 py-3 flex justify-between items-center text-white shadow-md">
+    <div class="flex items-center space-x-3">
+      <div class="bg-white text-purple-900 font-black px-3 py-1 rounded text-sm tracking-wider">ResQAnBeeX</div>
+      <div>
+        <span class="font-bold text-white text-base">NDMA National Situation Watchtower</span>
+        <span class="ml-2 text-xs text-purple-200 font-medium">NDMA-MON | Read-Only Escalation &amp; SLA Monitoring (Zero Lock/Override Authority)</span>
+      </div>
+    </div>
+    <div class="flex items-center space-x-3 text-xs font-medium">
+      <span id="clock" class="font-mono text-purple-100 bg-purple-950/60 px-2.5 py-1 rounded">--:--:-- UTC</span>
+      <span class="bg-amber-300 text-slate-900 font-bold px-3 py-1 rounded-full">👁️ READ-ONLY WATCHTOWER</span>
+      <button onclick="ResQ.logout()" class="text-purple-100 hover:text-white underline font-semibold ml-2">⏻ Logout</button>
+    </div>
+  </header>
+
+  <div id="pipelineRibbon"></div>
+
+  <div class="bg-amber-50 border-b border-amber-200 px-6 py-2 text-xs text-amber-950 font-medium flex justify-between items-center">
+    <span>🔒 Segregation of Duties: <strong>NDMA-MON</strong> monitors the full M1→M10 national pipeline and SLA timers. Intervention Overrides &amp; Locks require <strong>NDMA-APEX</strong>.</span>
+    <span id="apexStep" class="font-mono font-bold text-purple-900">Apex Ladder: --</span>
+  </div>
+
+  <main class="flex-1 p-6 grid grid-cols-12 gap-6">
+    <section class="col-span-12 lg:col-span-7 space-y-4">
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-3">⏱️ M3 Mission Approval SLA Watchdog &amp; Escalations</h2>
+        <div id="missionsSlaList" class="space-y-2 text-xs">Loading missions…</div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-3">👁️ Multi-Stage Pipeline Snapshot (M1 Intake → M8 Medical → M9 Mesh)</h2>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs" id="snapshotGrid"></div>
+      </div>
+    </section>
+
+    <aside class="col-span-12 lg:col-span-5 space-y-4">
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-rose-800 mb-3">🚨 Live Inter-Agency Alerts &amp; Escalations</h2>
+        <div id="alertsList" class="space-y-2 text-xs max-h-[420px] overflow-y-auto"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/shared/resq-sdk.js"></script>
+  <script>
+    window.RESQ_DEFAULT_ROLE = "NDMA-MON";
+
+    async function refreshWatchtower() {
+      const [pipe, sum, missions, alerts] = await Promise.all([
+        ResQ.renderPipelineRibbon("pipelineRibbon", "NDMA-MON"),
+        ResQ.apiFetch("/api/v1/analytics/summary"),
+        ResQ.apiFetch("/api/v1/missions"),
+        ResQ.apiFetch("/api/v1/alerts")
+      ]);
+
+      if (pipe && pipe.extra_insights) {
+        document.getElementById("apexStep").innerText = `Apex Ladder: ${pipe.extra_insights.ndma_step}`;
+      }
+
+      document.getElementById("snapshotGrid").innerHTML = `
+        <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg text-center">
+          <div class="text-xl font-black text-amber-700">${sum.survivors.total}</div>
+          <div class="text-[11px] text-slate-600 font-semibold">Survivors Tracked</div>
+        </div>
+        <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg text-center">
+          <div class="text-xl font-black text-emerald-700">${sum.survivors.confirmed_safe}</div>
+          <div class="text-[11px] text-slate-600 font-semibold">Confirmed Safe</div>
+        </div>
+        <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg text-center">
+          <div class="text-xl font-black text-sky-700">${sum.drones.active_sortie}</div>
+          <div class="text-[11px] text-slate-600 font-semibold">Drones Flying</div>
+        </div>
+        <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg text-center">
+          <div class="text-xl font-black text-purple-700">${sum.coverage.average_pct}%</div>
+          <div class="text-[11px] text-slate-600 font-semibold">Sector Coverage</div>
+        </div>`;
+
+      document.getElementById("missionsSlaList").innerHTML = missions.length
+        ? missions.map(m => `
+          <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg flex justify-between items-center">
+            <div>
+              <div class="font-bold text-slate-900">${m.id} — ${m.title}</div>
+              <div class="text-[11px] text-slate-600">Priority: ${m.priority} • Sector: ${m.sector}</div>
+            </div>
+            <span class="px-2 py-1 rounded text-[10px] font-bold ${m.status === 'PENDING_APPROVAL' ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'}">${m.status}</span>
+          </div>`).join("")
+        : `<div class="text-slate-500 italic p-3 bg-slate-50 rounded">No active mission dispatches queued.</div>`;
+
+      document.getElementById("alertsList").innerHTML = alerts.length
+        ? alerts.slice().reverse().map(a => `
+          <div class="p-2.5 bg-rose-50 border border-rose-200 rounded-lg">
+            <div class="font-bold text-rose-900">${a.title}</div>
+            <div class="text-[11px] text-slate-700 mt-0.5">${a.detail}</div>
+          </div>`).join("")
+        : `<div class="text-slate-500 italic">No unacknowledged critical alerts.</div>`;
+    }
+
+    window.onload = () => {
+      ResQ.guardSession("NDMA-MON");
+      ResQ.startClock();
+      refreshWatchtower();
+      setInterval(refreshWatchtower, 10000);
+    };
+  </script>
+</body>
+</html>

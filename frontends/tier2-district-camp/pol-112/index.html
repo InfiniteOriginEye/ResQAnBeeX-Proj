@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>112 ERSS Police Dispatch & Cordon | ResQAnBeeX</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/shared/theme.css">
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
+
+  <header class="bg-indigo-900 border-b border-indigo-950 px-6 py-3 flex justify-between items-center text-white shadow-md">
+    <div class="flex items-center space-x-3">
+      <div class="bg-white text-indigo-900 font-black px-3 py-1 rounded text-sm">ResQAnBeeX</div>
+      <div>
+        <span class="font-bold text-white text-base">Police 112 ERSS CAD &amp; Green Corridor Control</span>
+        <span class="ml-2 text-xs text-indigo-200 font-medium">POL-112 | Distress Intake, Perimeter Cordons &amp; Ambulance Escorts</span>
+      </div>
+    </div>
+    <div class="flex items-center space-x-3 text-xs">
+      <span id="clock" class="font-mono text-indigo-200 bg-indigo-950 px-2.5 py-1 rounded">--:--:-- UTC</span>
+      <span class="bg-white text-indigo-900 font-bold px-3 py-1 rounded-full">🚓 POL-112</span>
+      <button onclick="ResQ.logout()" class="text-indigo-200 hover:text-white underline font-semibold ml-2">⏻ Logout</button>
+    </div>
+  </header>
+
+  <div id="pipelineRibbon"></div>
+
+  <main class="flex-1 p-6 grid grid-cols-12 gap-6">
+    <!-- Left (6 cols): Commanded 112 CAD Dispatch & Corridor Clearances -->
+    <section class="col-span-12 lg:col-span-6 space-y-4">
+      <div class="bg-white border-2 border-indigo-300 rounded-xl p-4 shadow-sm">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-indigo-900 mb-3">⚡ COMMAND: Log 112 ERSS Distress Call (M1 Intake)</h2>
+        <div class="flex gap-2 text-xs mb-3">
+          <input id="erssLoc" type="text" value="Attamala Estate Approach — 4 Civilians Stranded" class="flex-1 border border-slate-300 rounded p-2">
+          <button onclick="dispatch112()" class="bg-indigo-700 hover:bg-indigo-800 text-white font-bold px-4 rounded-lg">🚨 Log 112 CAD</button>
+        </div>
+        <div id="erssCalls" class="space-y-2 text-xs">Loading 112 CAD queue…</div>
+      </div>
+
+      <div class="bg-white border-2 border-indigo-300 rounded-xl p-4 shadow-sm">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-indigo-900 mb-3">⚡ COMMAND: Emergency Traffic Corridors &amp; Cordon Control</h2>
+        <div id="corridorsBox" class="space-y-2 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- Right (6 cols): Extra Context from M7 LZ & M8 Ambulance Transit -->
+    <aside class="col-span-12 lg:col-span-6 space-y-4">
+      <div class="bg-sky-50 border border-sky-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-sky-900 mb-2">👁️ EXTRA CONTEXT (M8/M7): Active 108 Ambulance &amp; Helipad Escort Needs</h3>
+        <div id="ambulanceContext" class="space-y-2 text-xs"></div>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-800 mb-2">👁️ EXTRA CONTEXT: M1 Road Washouts Requiring Police Divert Signs</h3>
+        <div id="roadBreaches" class="space-y-2 text-xs"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/shared/resq-sdk.js"></script>
+  <script>
+    window.RESQ_DEFAULT_ROLE = "POL-112";
+
+    async function dispatch112() {
+      const c = await ResQ.apiFetch("/api/v1/intake/report", {
+        method: "POST",
+        body: JSON.stringify({ title: document.getElementById("erssLoc").value, source_channel: "112_ERSS", estimated_trapped: "4" })
+      });
+      ResQ.showToast(`112 ERSS CAD Call ${c.cluster_id} pushed to SEOC`, "success");
+      loadPolice();
+    }
+
+    async function clearCorridor(corridor) {
+      await ResQ.apiFetch("/api/v1/police/corridor-clear", {
+        method: "POST",
+        body: JSON.stringify({ corridor, status: "POLICE_ESCORT_CLEARED", civilians_cleared: true })
+      });
+      ResQ.showToast(`Corridor Cleared: ${corridor}`, "success");
+      loadPolice();
+    }
+
+    async function loadPolice() {
+      const [_, pol, fleet, infra] = await Promise.all([
+        ResQ.renderPipelineRibbon("pipelineRibbon", "POL-112"),
+        ResQ.apiFetch("/api/v1/police/cordon-status"),
+        ResQ.apiFetch("/api/v1/medical/transport-fleet"),
+        ResQ.apiFetch("/api/v1/district/infrastructure")
+      ]);
+
+      document.getElementById("erssCalls").innerHTML = pol.erss_calls.map(c => `
+        <div class="p-2.5 bg-slate-50 border rounded flex justify-between items-center">
+          <div><div class="font-bold">${c.call_id}: ${c.caller}</div><div class="text-[11px] text-slate-600">${c.location} • Status: ${c.status}</div></div>
+          <span class="px-2 py-0.5 rounded font-bold text-[10px] bg-rose-100 text-rose-800">${c.urgency}</span>
+        </div>`).join("");
+
+      document.getElementById("corridorsBox").innerHTML = pol.traffic_corridors.map(c => `
+        <div class="p-2.5 bg-indigo-50/50 border border-indigo-200 rounded flex justify-between items-center">
+          <div><div class="font-bold text-indigo-950">${c.corridor}</div><div class="text-[11px] text-slate-600">Status: <strong>${c.status}</strong></div></div>
+          <button onclick="clearCorridor('${c.corridor.replace(/'/g, "")}')" class="bg-emerald-700 text-white px-2.5 py-1 rounded text-[11px] font-bold">✓ Hold Clear</button>
+        </div>`).join("");
+
+      document.getElementById("ambulanceContext").innerHTML = fleet.ambulances_108_als.map(a => `
+        <div class="p-2.5 bg-white border border-sky-200 rounded flex justify-between">
+          <span>🚑 <strong>${a.unit}</strong> → ${a.destination || 'Base Standby'}</span>
+          <span class="font-bold text-sky-800">${a.status} ${a.eta_min ? '(' + a.eta_min + 'm)' : ''}</span>
+        </div>`).join("");
+
+      document.getElementById("roadBreaches").innerHTML = infra.infrastructure_breaches.map(b => `
+        <div class="p-2 bg-rose-50 border border-rose-200 rounded text-[11px]"><strong>${b.asset}:</strong> ${b.status} — ${b.impact}</div>`).join("");
+    }
+
+    window.onload = () => {
+      ResQ.guardSession("POL-112");
+      ResQ.startClock();
+      loadPolice();
+      setInterval(loadPolice, 15000);
+    };
+  </script>
+</body>
+</html>
