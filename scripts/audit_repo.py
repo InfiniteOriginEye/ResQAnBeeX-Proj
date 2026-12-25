@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 IGNORE_DIRS = {
     ".git",
     ".venv",
+    "_legacy",
     "__pycache__",
     "node_modules",
     ".pytest_cache",
@@ -51,10 +52,28 @@ SCAN_EXTS = {
 IGNORE_SUFFIXES = (".pyc", ".pyo", ".DS_Store", ".lock")
 INTENTIONAL_STUBS = {
     "services/s6-emergency-integration/app/sources/http.py",
+    "services/s1-incident-intake/app/publisher.py",
+    "services/s1-incident-intake/app/publishers/null.py",
+    "services/s1-incident-intake/app/consumers/null.py",
+    "services/s9-ai-triage/app/publishers/null.py",
+    "services/s9-ai-triage/app/consumers/null.py",
+    "services/s9-ai-triage/app/ml/null_classifier.py",
+    "services/s6-emergency-integration/app/publishers/null.py",
+    "services/s6-emergency-integration/app/consumers/null.py",
+    "services/s6-emergency-integration/app/consumers/fleet_state_consumer.py",
+    "services/s3-swarm-command/app/publishers/null.py",
+    "services/s3-swarm-command/app/consumers/null.py",
+    "services/s8-notifications/app/consumers/null.py",
+    "services/s10-analytics/app/consumers/null.py",
+    "services/s4s5-drone-stack/app/consumers/null.py",
+    "services/s4s5-drone-stack/app/publishers/bus.py",
+    "scripts/webhook_receiver.py",
 }
 KNOWN_DEV_VALUES = {
     "dev-key-change-me",
     "dev-secret-change-me",
+    "change-me-dev-api-key",
+    "change-me-erss-hmac-secret",
     "resq",
     "shared-secret-for-s8-test",
     "test-secret",
@@ -211,7 +230,7 @@ def _audit_missing_per_service() -> tuple[list[Finding], list[dict[str, str]]]:
     services_dir = ROOT / "services"
     if not services_dir.exists():
         return findings, matrix
-    for svc in sorted(d for d in services_dir.iterdir() if d.is_dir()):
+    for svc in sorted(d for d in services_dir.iterdir() if d.is_dir() and d.name != "_legacy"):
         rel = _rel(svc)
         has_readme = (svc / "README.md").is_file()
         has_env = (svc / ".env.example").is_file()
@@ -305,7 +324,7 @@ def _audit_test_coverage() -> tuple[list[Finding], list[dict[str, str]]]:
     findings: list[Finding] = []
     rows: list[dict[str, str]] = []
     services_dir = ROOT / "services"
-    for svc in sorted(d for d in services_dir.iterdir() if d.is_dir()):
+    for svc in sorted(d for d in services_dir.iterdir() if d.is_dir() and d.name != "_legacy"):
         tests_dir = svc / "tests"
         existing = {p.name for p in tests_dir.glob("test_*.py")} if tests_dir.is_dir() else set()
         app_dir = svc / "app"

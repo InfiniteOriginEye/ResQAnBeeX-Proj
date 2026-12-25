@@ -1,66 +1,68 @@
-# [Temporarily commented out to push local repo as-is]
+# Python
+__pycache__/
+*.py[cod]
+*.pyc
+*$py.class
+*.so
+.Python
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
 # Node & Dependencies
-# node_modules/
-# .pnpm-store/
-# npm-debug.log*
-# yarn-debug.log*
-# yarn-error.log*
-# pnpm-debug.log*
+node_modules/
+.pnpm-store/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
 # Build artifacts
-# dist/
-# build/
-# .next/
-# out/
-# *.tsbuildinfo
-
-# Python
-# __pycache__/
-# *.py[cod]
-# *$py.class
-# *.so
-# .Python
-# env/
-# venv/
-# .venv/
-# pip-log.txt
-# pip-delete-this-directory.txt
-# .pytest_cache/
-# .coverage
-# htmlcov/
+dist/
+build/
+.next/
+out/
+*.tsbuildinfo
+*.tar
+*.tar.gz
 
 # Flutter / Dart
-# .dart_tool/
-# .flutter-plugins
-# .flutter-plugins-dependencies
-# .packages
-# *.apk
-# *.aab
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+*.apk
+*.aab
 
 # Turborepo
-# .turbo/
+.turbo/
 
-# Environment Variables & Secrets
-# .env
-# .env.local
-# .env.*.local
-# *.pem
-# *.key
-# *.cert
+# Environment Variables & Secrets (.env.example SHOULD be committed)
+.env
+.env.local
+.env.*.local
+!.env.example
+*.pem
+*.key
+*.cert
 
 # IDE & OS
-# .vscode/*
-# !.vscode/settings.json
-# !.vscode/extensions.json
-# .idea/
-# *.swp
-# *.swo
-# .DS_Store
-# Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
 
 # Edge k3s state & SQLite local
-# *.sqlite
-# *.sqlite3
-# *.db
-# /apps/camp-edge-node/data/
-# /infrastructure/camp-edge-k3s/storage/
+*.sqlite
+*.sqlite3
+*.db
+/apps/camp-edge-node/data/
+/infrastructure/camp-edge-k3s/storage/
