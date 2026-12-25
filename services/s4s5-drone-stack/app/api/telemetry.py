@@ -3,6 +3,7 @@
 import uuid
 from datetime import UTC, datetime
 
+from auth_guard import AccessLevel, ModuleCode, authorize
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, select
 
@@ -31,7 +32,10 @@ def _utc(dt: datetime) -> datetime:
     "/telemetry",
     response_model=TelemetryIngestResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(verify_api_key)],
+    dependencies=[
+        Depends(verify_api_key),
+        Depends(authorize(ModuleCode.M4_SWARM_OPS, AccessLevel.WRITE)),
+    ],
 )
 async def post_telemetry(request: Request, payload: TelemetryIn) -> TelemetryIngestResponse:
     settings = request.app.state.settings
@@ -59,7 +63,11 @@ async def post_telemetry(request: Request, payload: TelemetryIn) -> TelemetryIng
     )
 
 
-@router.get("/telemetry", response_model=TelemetryListResponse)
+@router.get(
+    "/telemetry",
+    response_model=TelemetryListResponse,
+    dependencies=[Depends(authorize(ModuleCode.M4_SWARM_OPS, AccessLevel.READ))],
+)
 async def list_telemetry(
     request: Request,
     drone_id: str | None = Query(default=None),
@@ -105,7 +113,10 @@ async def list_telemetry(
 @router.post(
     "/drones",
     response_model=DroneOut,
-    dependencies=[Depends(verify_api_key)],
+    dependencies=[
+        Depends(verify_api_key),
+        Depends(authorize(ModuleCode.M4_SWARM_OPS, AccessLevel.WRITE)),
+    ],
 )
 async def register_drone(request: Request, payload: DroneRegisterRequest) -> DroneOut:
     async with request.app.state.session_factory() as session:
@@ -119,7 +130,11 @@ async def register_drone(request: Request, payload: DroneRegisterRequest) -> Dro
     return DroneOut.model_validate(drone)
 
 
-@router.get("/drones", response_model=DroneListResponse)
+@router.get(
+    "/drones",
+    response_model=DroneListResponse,
+    dependencies=[Depends(authorize(ModuleCode.M4_SWARM_OPS, AccessLevel.READ))],
+)
 async def list_drones(
     request: Request,
     base_id: str | None = Query(default=None),
@@ -140,7 +155,11 @@ async def list_drones(
     )
 
 
-@router.get("/drones/{drone_id}", response_model=DroneOut)
+@router.get(
+    "/drones/{drone_id}",
+    response_model=DroneOut,
+    dependencies=[Depends(authorize(ModuleCode.M4_SWARM_OPS, AccessLevel.READ))],
+)
 async def get_drone(request: Request, drone_id: str) -> DroneOut:
     async with request.app.state.session_factory() as session:
         drone = await session.get(Drone, drone_id)

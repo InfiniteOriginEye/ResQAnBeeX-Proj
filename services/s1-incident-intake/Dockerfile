@@ -7,13 +7,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY pyproject.toml ./
-COPY app ./app
-COPY config ./config
-COPY alembic.ini ./
-COPY alembic ./alembic
+COPY libs/auth-guard-py /auth-guard-py
+COPY services/s1-incident-intake/pyproject.toml ./
+COPY services/s1-incident-intake/app ./app
+COPY services/s1-incident-intake/config ./config
+COPY services/s1-incident-intake/alembic.ini ./
+COPY services/s1-incident-intake/alembic ./alembic
 
-RUN pip install --upgrade pip && pip install ".[phase2]"
+RUN pip install --upgrade pip && pip install --no-cache-dir /auth-guard-py && pip install ".[phase2]"
 
 EXPOSE 8001
 

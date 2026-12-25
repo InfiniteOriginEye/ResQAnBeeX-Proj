@@ -39,11 +39,12 @@ class Settings(BaseSettings):
     )
 
     # Event bus configuration
+    approval_required: bool = Field(default=True, alias="S6_APPROVAL_REQUIRED")
     event_bus_mode: Literal["kafka", "nats", "both", "null"] = Field(
         default="kafka", alias="S6_EVENT_BUS_MODE"
     )
     kafka_bootstrap: str = Field(default="localhost:19092", alias="S6_KAFKA_BOOTSTRAP_SERVERS")
-    kafka_consume_topic: str = Field(default="triage.completed", alias="S6_KAFKA_CONSUME_TOPIC")
+    kafka_consume_topic: str = Field(default="incidents.approved", alias="S6_KAFKA_CONSUME_TOPIC")
     kafka_publish_topic_ready: str = Field(
         default="dispatch.ready", alias="S6_KAFKA_PUBLISH_TOPIC_READY"
     )
@@ -62,7 +63,7 @@ class Settings(BaseSettings):
     )
 
     nats_url: str = Field(default="nats://localhost:14222", alias="S6_NATS_URL")
-    nats_consume_subject: str = Field(default="triage.completed", alias="S6_NATS_CONSUME_SUBJECT")
+    nats_consume_subject: str = Field(default="incidents.approved", alias="S6_NATS_CONSUME_SUBJECT")
     nats_publish_subject_ready: str = Field(
         default="dispatch.ready", alias="S6_NATS_PUBLISH_SUBJECT_READY"
     )

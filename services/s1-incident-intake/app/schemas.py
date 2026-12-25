@@ -157,3 +157,13 @@ class BulkReplayResponse(BaseModel):
     skipped: int
     errors: list[BulkReplayError] = Field(default_factory=list)
     bulk_replayed_at: datetime
+
+
+class WhoAmIResponse(BaseModel):
+    """Caller role and effective 13-module permission map from auth_guard."""
+
+    role: str
+    is_dev: bool
+    modules: dict[str, str]
+    accessible_modules: list[str]
+    writable_modules: list[str]

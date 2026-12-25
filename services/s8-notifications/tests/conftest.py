@@ -107,3 +107,14 @@ def make_mission_payload(mission_id: uuid.UUID | None = None, **extra: Any) -> d
     }
     base.update(extra)
     return base
+
+
+@pytest.fixture
+def role_headers():
+    def _make(role: str | None = None, api_key: str = TEST_API_KEY) -> dict[str, str]:
+        hdrs = {"X-API-Key": api_key}
+        if role is not None:
+            hdrs["X-Role"] = role
+        return hdrs
+
+    return _make

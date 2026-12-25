@@ -1,0 +1,21 @@
+/* POL-112 Intake styles (light theme) */
+:root { --bg: #f1f5f9; --surface: #fff; --border: #cbd5e1; --text: #0f172a; --muted: #475569; --accent: #312e81; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+.p112-header { background: var(--accent); color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+.p112-header h1 { margin: 0; font-size: 18px; }
+.p112-sub { margin: 2px 0 0; font-size: 12px; color: #c7d2fe; }
+.p112-nav { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12px; }
+.p112-nav a { color: #e0e7ff; text-decoration: underline; }
+.p112-main { max-width: 960px; margin: 0 auto; padding: 20px 24px; }
+.p112-toast { min-height: 22px; margin-bottom: 10px; font-weight: 600; color: #065f46; }
+.p112-toast.err { color: #991b1b; }
+.p112-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 16px; }
+.p112-card h2 { margin: 0 0 12px; font-size: 15px; }
+.p112-form { display: flex; flex-direction: column; gap: 12px; }
+.p112-form label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 13px; }
+.p112-form input, .p112-form select, .p112-form textarea { padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font: inherit; }
+.p112-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.p112-form button { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 10px 14px; font-weight: 700; cursor: pointer; }
+.p112-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.p112-list li { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 10px; font-size: 13px; }

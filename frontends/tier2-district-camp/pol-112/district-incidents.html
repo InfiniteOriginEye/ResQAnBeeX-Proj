@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>District Incidents | POL-112 | ResQAnBeeX</title>
+  <link rel="stylesheet" href="/shared/console-nav.css">
+  <link rel="stylesheet" href="district-incidents.css">
+</head>
+<body>
+  <header class="di-header">
+    <div>
+      <h1>POL-112 — District-Scoped Incident List</h1>
+      <p class="di-sub">Client-side district view with live S1 WebSocket updates</p>
+    </div>
+    <nav class="di-nav">
+      <a href="/pol-112/index.html">POL-112 Home</a>
+      <a href="/pol-112/intake-112.html" data-module="M1_INTAKE" data-level="W">Incident Intake</a>
+      <a href="/shared/map.html" target="_blank" rel="noopener noreferrer" data-module="M4_SWARM_OPS" data-level="R">Map View</a>
+      <span class="cn-role-badge" data-role-badge>Role: POL-112</span>
+    </nav>
+  </header>
+
+  <main class="di-main">
+    <div class="di-controls">
+      <label>District
+        <select id="di-district">
+          <option value="all">All Districts</option>
+          <option value="delhi">Delhi</option>
+          <option value="mumbai">Mumbai</option>
+          <option value="chennai">Chennai</option>
+          <option value="kolkata">Kolkata</option>
+          <option value="bengaluru">Bengaluru</option>
+          <option value="hyderabad">Hyderabad</option>
+          <option value="pune">Pune</option>
+        </select>
+      </label>
+      <button id="di-refresh" type="button">Refresh</button>
+      <span id="di-status" class="di-status"></span>
+    </div>
+
+    <div class="di-table-wrap">
+      <table class="di-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>District</th>
+            <th>Type</th>
+            <th>Severity</th>
+            <th>Title</th>
+            <th>Occurred</th>
+            <th>Triage</th>
+            <th>Dispatch</th>
+            <th>Mission</th>
+          </tr>
+        </thead>
+        <tbody id="di-tbody"></tbody>
+      </table>
+    </div>
+    <pre id="di-detail" class="di-detail" hidden></pre>
+  </main>
+
+  <script src="/shared/console-nav.js"></script>
+  <script>
+    window.CONSOLE_CONFIG = {
+      role: "POL-112",
+      apiKey: "dev-key-change-me",
+      s1BaseUrl: "http://localhost:18001",
+      s9BaseUrl: "http://localhost:18009",
+      s6BaseUrl: "http://localhost:18006",
+      s3BaseUrl: "http://localhost:18003",
+      s1WsUrl: "ws://localhost:18001/ws/incidents"
+    };
+  </script>
+  <script type="module" src="district-incidents.js"></script>
+</body>
+</html>

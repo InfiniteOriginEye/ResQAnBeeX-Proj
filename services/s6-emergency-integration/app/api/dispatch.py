@@ -2,7 +2,8 @@
 
 import uuid
 
-from fastapi import APIRouter, HTTPException, Query, Request, status
+from auth_guard import AccessLevel, ModuleCode, authorize
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from app.schemas import DispatchDecisionOut, DispatchListResponse
 from app.service import get_dispatch_by_triage_id, list_dispatches
@@ -11,7 +12,11 @@ router = APIRouter()
 
 
 # List endpoint declared before /{triage_result_id} to avoid path shadowing.
-@router.get("/api/v1/dispatch", response_model=DispatchListResponse)
+@router.get(
+    "/api/v1/dispatch",
+    response_model=DispatchListResponse,
+    dependencies=[Depends(authorize(ModuleCode.M2_TRIAGE, AccessLevel.READ))],
+)
 async def get_dispatch_list(
     request: Request,
     decision: str | None = Query(default=None),
@@ -35,7 +40,11 @@ async def get_dispatch_list(
     )
 
 
-@router.get("/api/v1/dispatch/{triage_result_id}", response_model=DispatchDecisionOut)
+@router.get(
+    "/api/v1/dispatch/{triage_result_id}",
+    response_model=DispatchDecisionOut,
+    dependencies=[Depends(authorize(ModuleCode.M2_TRIAGE, AccessLevel.READ))],
+)
 async def get_dispatch_result(
     triage_result_id: uuid.UUID,
     request: Request,

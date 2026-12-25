@@ -1,0 +1,33 @@
+/* SEOC Current Situation panel styles (light theme) */
+:root {
+  --bg: #f1f5f9;
+  --surface: #ffffff;
+  --border: #cbd5e1;
+  --text: #0f172a;
+  --muted: #475569;
+  --accent: #1e3a8a;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+.sit-header { background: var(--accent); color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+.sit-header h1 { margin: 0; font-size: 18px; }
+.sit-sub { margin: 2px 0 0; font-size: 12px; color: #dbeafe; }
+.sit-nav { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; }
+.sit-nav a { color: #dbeafe; text-decoration: underline; }
+.sit-nav button { background: #fff; color: var(--accent); border: 0; border-radius: 6px; padding: 5px 10px; font-weight: 700; cursor: pointer; }
+.sit-main { max-width: 1280px; margin: 0 auto; padding: 20px 24px; }
+.sit-status { min-height: 18px; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.sit-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.sit-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+.sit-card .lbl { font-size: 12px; color: var(--muted); }
+.sit-card .val { font-size: 26px; font-weight: 800; margin-top: 4px; }
+.sit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+.sit-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.sit-panel h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.sit-list { display: flex; flex-direction: column; gap: 8px; }
+.sit-row { padding: 8px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.sit-table-wrap { overflow-x: auto; }
+.sit-table { width: 100%; border-collapse: collapse; }
+.sit-table th, .sit-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 13px; }
+.sit-note { margin-top: 12px; font-size: 12px; color: var(--muted); }
+@media (max-width: 900px) { .sit-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sit-grid { grid-template-columns: 1fr; } }

@@ -56,6 +56,15 @@ groups:
           summary: "S9 ML prediction drift detected"
           description: "ML predictions have drifted from training baseline for 30+ minutes. Consider retraining via scripts/ml_retrain.py."
 
+      - alert: ResQS2SlaBreachesHigh
+        expr: increase(s2_review_sla_breach_count[15m]) > 3
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "S2 reviews hitting SLA timeout frequently"
+          description: "{{ $value | humanize }} reviews auto-approved on SLA timeout in last 15m for {{ $labels.instance }}."
+
   - name: resqanbeex_warning
     interval: 60s
     rules:
@@ -121,6 +130,15 @@ groups:
         annotations:
           summary: "S9 ML confidence dropped 15%+ below baseline"
           description: "Current 24h confidence mean {{ $value | humanizePercentage }} below baseline. Investigate recent predictions."
+
+      - alert: ResQS2PendingQueueGrowing
+        expr: s2_review_pending_count > 10
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "S2 pending review queue accumulating"
+          description: "{{ $value }} pending reviews for 15+ minutes. Check operator capacity."
 
   - name: resqanbeex_info
     interval: 5m

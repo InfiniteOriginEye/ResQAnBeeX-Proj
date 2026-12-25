@@ -5,7 +5,8 @@ import hmac
 import json
 
 import structlog
-from fastapi import APIRouter, HTTPException, Request, status
+from auth_guard import AccessLevel, ModuleCode, authorize
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import ValidationError
 from slowapi import Limiter
 
@@ -34,6 +35,7 @@ def create_webhooks_router(limiter: Limiter, rate_limit: str = "60/minute") -> A
         "/webhooks/erss",
         response_model=IncidentOut,
         status_code=status.HTTP_201_CREATED,
+        dependencies=[Depends(authorize(ModuleCode.M1_INTAKE, AccessLevel.WRITE))],
     )
     @limiter.limit(rate_limit)
     async def ingest_erss_webhook(request: Request) -> IncidentOut:

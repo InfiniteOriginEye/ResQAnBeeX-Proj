@@ -7,6 +7,7 @@
   <meta name="s1-api-key" content="dev-key-change-me">
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="/shared/theme.css">
+  <link rel="stylesheet" href="/shared/console-nav.css">
   <link rel="stylesheet" href="/shared/s1-incident-widget.css">
 </head>
 <body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
@@ -20,12 +21,14 @@
       </div>
     </div>
     <div class="flex items-center space-x-3 text-xs">
-      <a href="/shared/map.html" target="_blank" rel="noopener noreferrer" class="bg-indigo-700 hover:bg-indigo-600 text-white font-semibold px-3 py-1 rounded-full transition">🗺️ Map View</a>
-      <a href="/shared/history.html" target="_blank" rel="noopener noreferrer" class="bg-indigo-700 hover:bg-indigo-600 text-white font-semibold px-3 py-1 rounded-full transition">📜 Mission History</a>
-      <a href="/shared/dlq.html" target="_blank" rel="noopener noreferrer" class="bg-indigo-700 hover:bg-indigo-600 text-white font-semibold px-3 py-1 rounded-full transition">DLQ Monitor</a>
-      <a href="/shared/analytics.html" target="_blank" rel="noopener noreferrer" class="bg-indigo-700 hover:bg-indigo-600 text-white font-semibold px-3 py-1 rounded-full transition">Analytics</a>
+      <a href="/pol-112/intake-112.html" data-module="M1_INTAKE" data-level="W" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-3 py-1 rounded-full transition">Incident Intake</a>
+      <a href="/pol-112/district-incidents.html" data-module="M1_INTAKE" data-level="R" class="bg-indigo-700 hover:bg-indigo-600 text-white font-semibold px-3 py-1 rounded-full transition">District Incidents</a>
+      <a href="/shared/map.html" target="_blank" rel="noopener noreferrer" data-module="M4_SWARM_OPS" data-level="R" class="bg-indigo-700 hover:bg-indigo-600 text-white font-semibold px-3 py-1 rounded-full transition">🗺️ Map View</a>
+      <a href="/shared/history.html" target="_blank" rel="noopener noreferrer" data-module="M4_SWARM_OPS" data-level="R" class="bg-indigo-700 hover:bg-indigo-600 text-white font-semibold px-3 py-1 rounded-full transition">📜 Mission History</a>
+      <a href="/shared/dlq.html" target="_blank" rel="noopener noreferrer" data-module="M12_PLATFORM_ADMIN" data-level="R" class="bg-indigo-700 hover:bg-indigo-600 text-white font-semibold px-3 py-1 rounded-full transition">DLQ Monitor</a>
+      <a href="/shared/analytics.html" target="_blank" rel="noopener noreferrer" data-module="M10_REPORTING_SITREP" data-level="R" class="bg-indigo-700 hover:bg-indigo-600 text-white font-semibold px-3 py-1 rounded-full transition">Analytics</a>
       <span id="clock" class="font-mono text-indigo-200 bg-indigo-950 px-2.5 py-1 rounded">--:--:-- UTC</span>
-      <span class="bg-white text-indigo-900 font-bold px-3 py-1 rounded-full">🚓 POL-112</span>
+      <span data-role-badge class="bg-white text-indigo-900 font-bold px-3 py-1 rounded-full">Role: POL-112</span>
       <button onclick="ResQ.logout()" class="text-indigo-200 hover:text-white underline font-semibold ml-2">⏻ Logout</button>
     </div>
   </header>
@@ -65,6 +68,17 @@
     </aside>
   </main>
 
+  <script src="/shared/console-nav.js"></script>
+  <script>
+    window.CONSOLE_CONFIG = {
+      role: "POL-112",
+      apiKey: "dev-key-change-me",
+      s1BaseUrl: "http://localhost:18001"
+    };
+    document.addEventListener("DOMContentLoaded", () => {
+      if (window.ConsoleNav) window.ConsoleNav.init();
+    });
+  </script>
   <script src="/shared/resq-sdk.js"></script>
   <script src="/shared/s1-incident-widget.js"></script>
   <script>

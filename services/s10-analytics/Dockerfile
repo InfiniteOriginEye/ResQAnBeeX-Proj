@@ -7,12 +7,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY pyproject.toml requirements.txt ./
-COPY app ./app
-COPY alembic.ini ./
-COPY alembic ./alembic
+COPY libs/auth-guard-py /auth-guard-py
+COPY services/s10-analytics/pyproject.toml services/s10-analytics/requirements.txt ./
+COPY services/s10-analytics/app ./app
+COPY services/s10-analytics/alembic.ini ./
+COPY services/s10-analytics/alembic ./alembic
 
-RUN pip install --upgrade pip && pip install -r requirements.txt
+RUN pip install --upgrade pip && pip install --no-cache-dir /auth-guard-py && pip install -r requirements.txt
 
 EXPOSE 8010
 

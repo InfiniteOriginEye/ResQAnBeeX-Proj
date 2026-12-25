@@ -2,6 +2,7 @@
 
 import uuid
 
+from auth_guard import AccessLevel, ModuleCode, authorize
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
 
 from app.api.auth import verify_api_key
@@ -31,7 +32,10 @@ router = APIRouter()
 @router.post(
     "/api/v1/missions/{mission_id}/complete",
     response_model=MissionOut,
-    dependencies=[Depends(verify_api_key)],
+    dependencies=[
+        Depends(verify_api_key),
+        Depends(authorize(ModuleCode.M4_SWARM_OPS, AccessLevel.WRITE)),
+    ],
 )
 async def complete_mission_endpoint(
     mission_id: uuid.UUID,
@@ -61,7 +65,10 @@ async def complete_mission_endpoint(
 @router.post(
     "/api/v1/missions/{mission_id}/abort",
     response_model=MissionOut,
-    dependencies=[Depends(verify_api_key)],
+    dependencies=[
+        Depends(verify_api_key),
+        Depends(authorize(ModuleCode.M4_SWARM_OPS, AccessLevel.WRITE)),
+    ],
 )
 async def abort_mission_endpoint(
     mission_id: uuid.UUID,
@@ -91,7 +98,10 @@ async def abort_mission_endpoint(
 @router.post(
     "/api/v1/missions/{mission_id}/in-progress",
     response_model=MissionOut,
-    dependencies=[Depends(verify_api_key)],
+    dependencies=[
+        Depends(verify_api_key),
+        Depends(authorize(ModuleCode.M4_SWARM_OPS, AccessLevel.WRITE)),
+    ],
 )
 async def in_progress_endpoint(
     mission_id: uuid.UUID,
@@ -118,7 +128,10 @@ async def in_progress_endpoint(
 @router.post(
     "/api/v1/missions/{mission_id}/touch",
     response_model=MissionOut,
-    dependencies=[Depends(verify_api_key)],
+    dependencies=[
+        Depends(verify_api_key),
+        Depends(authorize(ModuleCode.M4_SWARM_OPS, AccessLevel.WRITE)),
+    ],
 )
 async def touch_endpoint(
     mission_id: uuid.UUID,
@@ -140,7 +153,10 @@ async def touch_endpoint(
 @router.post(
     "/api/v1/missions/{mission_id}/extend",
     response_model=MissionOut,
-    dependencies=[Depends(verify_api_key)],
+    dependencies=[
+        Depends(verify_api_key),
+        Depends(authorize(ModuleCode.M4_SWARM_OPS, AccessLevel.WRITE)),
+    ],
 )
 async def extend_endpoint(
     mission_id: uuid.UUID,

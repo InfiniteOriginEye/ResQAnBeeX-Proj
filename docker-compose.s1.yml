@@ -63,8 +63,8 @@ services:
 
   s1-incident-intake:
     build:
-      context: ./services/s1-incident-intake
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/s1-incident-intake/Dockerfile
     container_name: resqanbeex-s1-intake
     environment:
       S1_DATABASE_URL: "postgresql+asyncpg://resqanbeex:devpassword@s1-postgres:5432/s1_incidents"
@@ -113,8 +113,8 @@ services:
 
   s9-ai-triage:
     build:
-      context: ./services/s9-ai-triage
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/s9-ai-triage/Dockerfile
     container_name: resqanbeex-s9-triage
     environment:
       S9_DATABASE_URL: "postgresql+asyncpg://resq:resq@s9-postgres:5432/s9"
@@ -146,6 +146,68 @@ services:
     networks:
       - s1-net
 
+  s2-postgres:
+    image: postgres:16-alpine
+    container_name: resqanbeex-s2-postgres
+    environment:
+      POSTGRES_USER: resq
+      POSTGRES_PASSWORD: resq
+      POSTGRES_DB: s2
+    ports:
+      - "15439:5432"
+    volumes:
+      - s2_pg:/var/lib/postgresql/data
+    networks:
+      - s1-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U resq -d s2"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  s2-review-dashboard:
+    build:
+      context: .
+      dockerfile: services/s2-review-dashboard/Dockerfile
+    container_name: resqanbeex-s2-review
+    environment:
+      S2_DATABASE_URL: "postgresql+asyncpg://resq:resq@s2-postgres:5432/s2"
+      S2_API_KEY: "${S2_API_KEY:-dev-key-change-me}"
+      S2_EVENT_BUS_MODE: "both"
+      S2_KAFKA_BOOTSTRAP_SERVERS: "s1-kafka:9092"
+      S2_KAFKA_CONSUME_TOPIC: "triage.completed"
+      S2_KAFKA_PUBLISH_TOPIC: "incidents.approved"
+      S2_NATS_URL: "nats://s1-nats:4222"
+      S2_NATS_CONSUME_SUBJECT: "triage.completed"
+      S2_NATS_PUBLISH_SUBJECT: "incidents.approved"
+      S2_S1_BASE_URL: "http://s1-incident-intake:8001"
+      S2_S9_BASE_URL: "http://s9-ai-triage:8009"
+      S2_SLA_SECONDS: "120"
+      S2_SLA_SWEEPER_ENABLED: "true"
+      S2_SLA_SWEEPER_INTERVAL_SECONDS: "10"
+      S2_CORS_ORIGINS: "http://localhost:8000,http://localhost:18001,http://localhost:18002"
+      S2_API_PORT: "8002"
+    ports:
+      - "18002:8002"
+    depends_on:
+      s2-postgres:
+        condition: service_healthy
+      s1-kafka:
+        condition: service_healthy
+      s1-nats:
+        condition: service_healthy
+      s1-incident-intake:
+        condition: service_healthy
+      s9-ai-triage:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - s1-net
+
   s6-postgres:
     image: postgres:16-alpine
     container_name: resqanbeex-s6-postgres
@@ -167,20 +229,21 @@ services:
 
   s6-emergency-integration:
     build:
-      context: ./services/s6-emergency-integration
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/s6-emergency-integration/Dockerfile
     container_name: resqanbeex-s6-integration
     environment:
       S6_DATABASE_URL: "postgresql+asyncpg://resq:resq@s6-postgres:5432/s6"
       S6_API_KEY: "${S6_API_KEY:-dev-key-change-me}"
+      S6_APPROVAL_REQUIRED: "true"
       S6_EVENT_BUS_MODE: "both"
       S6_KAFKA_BOOTSTRAP_SERVERS: "s1-kafka:9092"
-      S6_KAFKA_CONSUME_TOPIC: "triage.completed"
+      S6_KAFKA_CONSUME_TOPIC: "incidents.approved"
       S6_KAFKA_PUBLISH_TOPIC_READY: "dispatch.ready"
       S6_KAFKA_PUBLISH_TOPIC_BLOCKED: "dispatch.blocked"
       S6_KAFKA_CONSUMER_GROUP: "s6-emergency-integration"
       S6_NATS_URL: "nats://s1-nats:4222"
-      S6_NATS_CONSUME_SUBJECT: "triage.completed"
+      S6_NATS_CONSUME_SUBJECT: "incidents.approved"
       S6_NATS_PUBLISH_SUBJECT_READY: "dispatch.ready"
       S6_NATS_PUBLISH_SUBJECT_BLOCKED: "dispatch.blocked"
       S6_S1_BASE_URL: "http://s1-incident-intake:8001"
@@ -193,7 +256,69 @@ services:
     ports:
       - "18006:8006"
     depends_on:
-      s6-postgres:
+      s2-postgres:
+    image: postgres:16-alpine
+    container_name: resqanbeex-s2-postgres
+    environment:
+      POSTGRES_USER: resq
+      POSTGRES_PASSWORD: resq
+      POSTGRES_DB: s2
+    ports:
+      - "15439:5432"
+    volumes:
+      - s2_pg:/var/lib/postgresql/data
+    networks:
+      - s1-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U resq -d s2"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  s2-review-dashboard:
+    build:
+      context: .
+      dockerfile: services/s2-review-dashboard/Dockerfile
+    container_name: resqanbeex-s2-review
+    environment:
+      S2_DATABASE_URL: "postgresql+asyncpg://resq:resq@s2-postgres:5432/s2"
+      S2_API_KEY: "${S2_API_KEY:-dev-key-change-me}"
+      S2_EVENT_BUS_MODE: "both"
+      S2_KAFKA_BOOTSTRAP_SERVERS: "s1-kafka:9092"
+      S2_KAFKA_CONSUME_TOPIC: "triage.completed"
+      S2_KAFKA_PUBLISH_TOPIC: "incidents.approved"
+      S2_NATS_URL: "nats://s1-nats:4222"
+      S2_NATS_CONSUME_SUBJECT: "triage.completed"
+      S2_NATS_PUBLISH_SUBJECT: "incidents.approved"
+      S2_S1_BASE_URL: "http://s1-incident-intake:8001"
+      S2_S9_BASE_URL: "http://s9-ai-triage:8009"
+      S2_SLA_SECONDS: "120"
+      S2_SLA_SWEEPER_ENABLED: "true"
+      S2_SLA_SWEEPER_INTERVAL_SECONDS: "10"
+      S2_CORS_ORIGINS: "http://localhost:8000,http://localhost:18001,http://localhost:18002"
+      S2_API_PORT: "8002"
+    ports:
+      - "18002:8002"
+    depends_on:
+      s2-postgres:
+        condition: service_healthy
+      s1-kafka:
+        condition: service_healthy
+      s1-nats:
+        condition: service_healthy
+      s1-incident-intake:
+        condition: service_healthy
+      s9-ai-triage:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - s1-net
+
+  s6-postgres:
         condition: service_healthy
       s1-kafka:
         condition: service_healthy
@@ -232,8 +357,8 @@ services:
 
   s3-swarm-command:
     build:
-      context: ./services/s3-swarm-command
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/s3-swarm-command/Dockerfile
     container_name: resqanbeex-s3-swarm
     environment:
       S3_DATABASE_URL: "postgresql+asyncpg://resq:resq@s3-postgres:5432/s3"
@@ -297,8 +422,8 @@ services:
 
   s8-notifications:
     build:
-      context: ./services/s8-notifications
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/s8-notifications/Dockerfile
     container_name: resqanbeex-s8-notifications
     environment:
       S8_DATABASE_URL: "postgresql+asyncpg://resq:resq@s8-postgres:5432/s8"
@@ -346,8 +471,8 @@ services:
 
   s10-analytics:
     build:
-      context: ./services/s10-analytics
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/s10-analytics/Dockerfile
     container_name: resqanbeex-s10-analytics
     environment:
       S10_DATABASE_URL: "postgresql+asyncpg://resq:resq@s10-postgres:5432/s10"
@@ -396,8 +521,8 @@ services:
 
   s4s5-drone-stack:
     build:
-      context: ./services/s4s5-drone-stack
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/s4s5-drone-stack/Dockerfile
     container_name: resqanbeex-s4s5-drone-stack
     environment:
       S45_DATABASE_URL: "postgresql+asyncpg://resq:resq@s4s5-postgres:5432/s4s5"
@@ -437,6 +562,7 @@ volumes:
   s1-pgdata:
   s1-kafkadata:
   s9_pg:
+  s2_pg:
   s6_pg:
   s3_pg:
   s8_pg:

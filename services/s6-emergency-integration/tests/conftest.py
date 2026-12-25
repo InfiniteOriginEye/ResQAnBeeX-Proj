@@ -304,6 +304,17 @@ async def api_client(
             yield ac
 
 
+@pytest.fixture
+def role_headers():
+    def _make(role: str | None = None, api_key: str = "dev-key-change-me") -> dict[str, str]:
+        hdrs = {"X-API-Key": api_key}
+        if role is not None:
+            hdrs["X-Role"] = role
+        return hdrs
+
+    return _make
+
+
 __all__ = [
     "FakeConsumer",
     "FakeKafkaPublisher",

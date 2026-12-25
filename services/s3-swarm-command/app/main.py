@@ -263,7 +263,7 @@ def create_app(
         allow_origins=settings.resolved_cors_origins(),
         allow_credentials=False,
         allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "X-API-Key"],
+        allow_headers=["Content-Type", "X-API-Key", "X-Role"],
         expose_headers=[],
     )
     app.add_middleware(SlowAPIMiddleware)

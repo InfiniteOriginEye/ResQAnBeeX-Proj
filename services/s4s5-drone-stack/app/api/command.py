@@ -3,6 +3,7 @@
 import uuid
 from datetime import UTC, datetime
 
+from auth_guard import AccessLevel, ModuleCode, authorize
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import select
 
@@ -32,7 +33,10 @@ def _utc(dt: datetime) -> datetime:
     "/dispatch",
     response_model=DispatchOrderOut,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(verify_api_key)],
+    dependencies=[
+        Depends(verify_api_key),
+        Depends(authorize(ModuleCode.M4_SWARM_OPS, AccessLevel.WRITE)),
+    ],
 )
 async def manual_dispatch(request: Request, payload: ManualDispatchRequest) -> DispatchOrderOut:
     settings = request.app.state.settings
@@ -89,7 +93,10 @@ async def manual_dispatch(request: Request, payload: ManualDispatchRequest) -> D
 @router.post(
     "/recall",
     response_model=RecallResponse,
-    dependencies=[Depends(verify_api_key)],
+    dependencies=[
+        Depends(verify_api_key),
+        Depends(authorize(ModuleCode.M4_SWARM_OPS, AccessLevel.WRITE)),
+    ],
 )
 async def recall_mission(request: Request, payload: RecallRequest) -> RecallResponse:
     async with request.app.state.session_factory() as session:
@@ -112,7 +119,11 @@ async def recall_mission(request: Request, payload: RecallRequest) -> RecallResp
     return RecallResponse(recalled=True, drone_count=len(drone_ids))
 
 
-@router.get("/orders", response_model=DispatchOrderListResponse)
+@router.get(
+    "/orders",
+    response_model=DispatchOrderListResponse,
+    dependencies=[Depends(authorize(ModuleCode.M4_SWARM_OPS, AccessLevel.READ))],
+)
 async def list_orders(
     request: Request,
     mission_id: uuid.UUID | None = Query(default=None),
@@ -141,7 +152,11 @@ async def list_orders(
     )
 
 
-@router.get("/orders/{order_id}", response_model=DispatchOrderOut)
+@router.get(
+    "/orders/{order_id}",
+    response_model=DispatchOrderOut,
+    dependencies=[Depends(authorize(ModuleCode.M4_SWARM_OPS, AccessLevel.READ))],
+)
 async def get_order(request: Request, order_id: uuid.UUID) -> DispatchOrderOut:
     async with request.app.state.session_factory() as session:
         order = await session.get(DispatchOrder, order_id)
@@ -150,7 +165,11 @@ async def get_order(request: Request, order_id: uuid.UUID) -> DispatchOrderOut:
     return DispatchOrderOut.model_validate(order)
 
 
-@router.get("/progress/{mission_id}", response_model=MissionProgressOut)
+@router.get(
+    "/progress/{mission_id}",
+    response_model=MissionProgressOut,
+    dependencies=[Depends(authorize(ModuleCode.M4_SWARM_OPS, AccessLevel.READ))],
+)
 async def get_progress(request: Request, mission_id: uuid.UUID) -> MissionProgressOut:
     async with request.app.state.session_factory() as session:
         progress = await session.get(MissionProgress, mission_id)

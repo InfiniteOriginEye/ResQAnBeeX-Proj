@@ -2,7 +2,8 @@
 
 import uuid
 
-from fastapi import APIRouter, HTTPException, Query, Request, status
+from auth_guard import AccessLevel, ModuleCode, authorize
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, select
 
 from app.events import compute_effective_timeout_at
@@ -26,7 +27,11 @@ def mission_to_out(mission, timeout_minutes: int) -> MissionOut:
     return out
 
 
-@router.get("/api/v1/missions", response_model=MissionListResponse)
+@router.get(
+    "/api/v1/missions",
+    response_model=MissionListResponse,
+    dependencies=[Depends(authorize(ModuleCode.M4_SWARM_OPS, AccessLevel.READ))],
+)
 async def get_missions_list(
     request: Request,
     mission_status: str | None = Query(default=None, alias="status"),
@@ -54,6 +59,7 @@ async def get_missions_list(
 @router.get(
     "/api/v1/missions/by-dispatch/{dispatch_decision_id}",
     response_model=MissionOut,
+    dependencies=[Depends(authorize(ModuleCode.M4_SWARM_OPS, AccessLevel.READ))],
 )
 async def get_mission_by_dispatch(
     dispatch_decision_id: uuid.UUID,
@@ -70,7 +76,11 @@ async def get_mission_by_dispatch(
     return mission_to_out(row, timeout_minutes)
 
 
-@router.get("/api/v1/missions/{mission_id}/events", response_model=MissionEventsListResponse)
+@router.get(
+    "/api/v1/missions/{mission_id}/events",
+    response_model=MissionEventsListResponse,
+    dependencies=[Depends(authorize(ModuleCode.M4_SWARM_OPS, AccessLevel.READ))],
+)
 async def get_mission_events(
     mission_id: uuid.UUID,
     request: Request,
@@ -143,7 +153,11 @@ async def get_mission_events(
     )
 
 
-@router.get("/api/v1/missions/{mission_id}", response_model=MissionOut)
+@router.get(
+    "/api/v1/missions/{mission_id}",
+    response_model=MissionOut,
+    dependencies=[Depends(authorize(ModuleCode.M4_SWARM_OPS, AccessLevel.READ))],
+)
 async def get_mission(mission_id: uuid.UUID, request: Request) -> MissionOut:
     timeout_minutes = request.app.state.settings.mission_timeout_minutes
     async with request.app.state.session_factory() as session:

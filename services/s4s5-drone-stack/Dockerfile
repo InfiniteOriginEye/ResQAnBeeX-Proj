@@ -5,12 +5,13 @@ WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY libs/auth-guard-py /auth-guard-py
+COPY services/s4s5-drone-stack/requirements.txt .
+RUN pip install --no-cache-dir /auth-guard-py && pip install --no-cache-dir -r requirements.txt
 
-COPY alembic.ini .
-COPY alembic ./alembic
-COPY app ./app
+COPY services/s4s5-drone-stack/alembic.ini .
+COPY services/s4s5-drone-stack/alembic ./alembic
+COPY services/s4s5-drone-stack/app ./app
 
 EXPOSE 8004
 

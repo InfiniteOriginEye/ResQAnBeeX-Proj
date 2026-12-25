@@ -4,6 +4,7 @@ import uuid
 from datetime import UTC, datetime
 
 import structlog
+from auth_guard import AccessLevel, ModuleCode, authorize
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from slowapi import Limiter
 from sqlalchemy import func, select, update
@@ -36,7 +37,12 @@ async def _refresh_sub_gauges(session) -> None:
 def create_subscriptions_router(limiter: Limiter) -> APIRouter:
     router = APIRouter(prefix="/api/v1/subscriptions", tags=["subscriptions"])
 
-    @router.post("", response_model=SubscriptionOut, status_code=status.HTTP_201_CREATED)
+    @router.post(
+        "",
+        response_model=SubscriptionOut,
+        status_code=status.HTTP_201_CREATED,
+        dependencies=[Depends(authorize(ModuleCode.M12_PLATFORM_ADMIN, AccessLevel.WRITE))],
+    )
     @limiter.limit("20/minute", key_func=api_key_rate_limit_key)
     async def create_subscription(
         request: Request,
@@ -69,7 +75,11 @@ def create_subscriptions_router(limiter: Limiter) -> APIRouter:
         logger.info("s8.subscription.created", id=str(sub.id), name=sub.name, enabled=sub.enabled)
         return SubscriptionOut.model_validate(sub)
 
-    @router.get("", response_model=SubscriptionListResponse)
+    @router.get(
+        "",
+        response_model=SubscriptionListResponse,
+        dependencies=[Depends(authorize(ModuleCode.M12_PLATFORM_ADMIN, AccessLevel.READ))],
+    )
     async def list_subscriptions(
         request: Request,
         enabled: bool | None = Query(default=None),
@@ -87,7 +97,11 @@ def create_subscriptions_router(limiter: Limiter) -> APIRouter:
             total=len(rows),
         )
 
-    @router.get("/{sub_id}", response_model=SubscriptionOut)
+    @router.get(
+        "/{sub_id}",
+        response_model=SubscriptionOut,
+        dependencies=[Depends(authorize(ModuleCode.M12_PLATFORM_ADMIN, AccessLevel.READ))],
+    )
     async def get_subscription(
         request: Request,
         sub_id: uuid.UUID,
@@ -101,7 +115,11 @@ def create_subscriptions_router(limiter: Limiter) -> APIRouter:
             )
         return SubscriptionOut.model_validate(sub)
 
-    @router.patch("/{sub_id}", response_model=SubscriptionOut)
+    @router.patch(
+        "/{sub_id}",
+        response_model=SubscriptionOut,
+        dependencies=[Depends(authorize(ModuleCode.M12_PLATFORM_ADMIN, AccessLevel.WRITE))],
+    )
     @limiter.limit("20/minute", key_func=api_key_rate_limit_key)
     async def update_subscription(
         request: Request,
@@ -129,7 +147,11 @@ def create_subscriptions_router(limiter: Limiter) -> APIRouter:
             await _refresh_sub_gauges(session)
         return SubscriptionOut.model_validate(sub)
 
-    @router.delete("/{sub_id}", response_model=SubscriptionDeleteResponse)
+    @router.delete(
+        "/{sub_id}",
+        response_model=SubscriptionDeleteResponse,
+        dependencies=[Depends(authorize(ModuleCode.M12_PLATFORM_ADMIN, AccessLevel.WRITE))],
+    )
     @limiter.limit("20/minute", key_func=api_key_rate_limit_key)
     async def delete_subscription(
         request: Request,

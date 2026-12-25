@@ -145,3 +145,14 @@ async def client_and_publisher(
     s1_app_bundle: dict[str, Any],
 ) -> AsyncIterator[tuple[AsyncClient, CompositePublisher]]:
     yield s1_app_bundle["client"], s1_app_bundle["publisher"]
+
+
+@pytest.fixture
+def role_headers():
+    def _make(role: str | None = None, api_key: str = TEST_API_KEY) -> dict[str, str]:
+        hdrs = {"X-API-Key": api_key}
+        if role is not None:
+            hdrs["X-Role"] = role
+        return hdrs
+
+    return _make

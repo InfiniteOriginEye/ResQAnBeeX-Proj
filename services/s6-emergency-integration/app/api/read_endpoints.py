@@ -2,7 +2,8 @@
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Query, Request
+from auth_guard import AccessLevel, ModuleCode, authorize
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import func, or_, select
 
 from app.models import Hazard, Resource
@@ -11,7 +12,11 @@ from app.schemas import BaseListResponse, BaseOut, BaseResourceCounts, HazardLis
 router = APIRouter()
 
 
-@router.get("/api/v1/bases", response_model=BaseListResponse)
+@router.get(
+    "/api/v1/bases",
+    response_model=BaseListResponse,
+    dependencies=[Depends(authorize(ModuleCode.M4_SWARM_OPS, AccessLevel.READ))],
+)
 async def get_bases(request: Request) -> BaseListResponse:
     """List emergency bases grouped from resource_inventory with quantity and reserved counts."""
     stmt = (
@@ -72,7 +77,11 @@ async def get_bases(request: Request) -> BaseListResponse:
     return BaseListResponse(items=items, total=len(items))
 
 
-@router.get("/api/v1/hazards", response_model=HazardListResponse)
+@router.get(
+    "/api/v1/hazards",
+    response_model=HazardListResponse,
+    dependencies=[Depends(authorize(ModuleCode.M4_SWARM_OPS, AccessLevel.READ))],
+)
 async def get_hazards(
     request: Request,
     active_only: bool = Query(default=True),

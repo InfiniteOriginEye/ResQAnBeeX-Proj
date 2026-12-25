@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from auth_guard import AccessLevel, ModuleCode, authorize
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 
@@ -32,7 +33,10 @@ class MlSwitchResponse(BaseModel):
 @router.get(
     "/versions",
     response_model=MlVersionsResponse,
-    dependencies=[Depends(verify_api_key)],
+    dependencies=[
+        Depends(verify_api_key),
+        Depends(authorize(ModuleCode.M12_PLATFORM_ADMIN, AccessLevel.READ)),
+    ],
 )
 async def get_ml_versions() -> MlVersionsResponse:
     try:
@@ -55,7 +59,10 @@ async def get_ml_versions() -> MlVersionsResponse:
 @router.post(
     "/switch",
     response_model=MlSwitchResponse,
-    dependencies=[Depends(verify_api_key)],
+    dependencies=[
+        Depends(verify_api_key),
+        Depends(authorize(ModuleCode.M12_PLATFORM_ADMIN, AccessLevel.WRITE)),
+    ],
 )
 async def switch_ml_version(
     version: str = Query(..., min_length=1),

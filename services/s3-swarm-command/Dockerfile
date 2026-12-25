@@ -7,13 +7,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY pyproject.toml requirements.txt ./
-COPY app ./app
-COPY config ./config
-COPY alembic.ini ./
-COPY alembic ./alembic
+COPY libs/auth-guard-py /auth-guard-py
+COPY services/s3-swarm-command/pyproject.toml services/s3-swarm-command/requirements.txt ./
+COPY services/s3-swarm-command/app ./app
+COPY services/s3-swarm-command/config ./config
+COPY services/s3-swarm-command/alembic.ini ./
+COPY services/s3-swarm-command/alembic ./alembic
 
-RUN pip install --upgrade pip && pip install -r requirements.txt
+RUN pip install --upgrade pip && pip install --no-cache-dir /auth-guard-py && pip install -r requirements.txt
 
 EXPOSE 8003
 

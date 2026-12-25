@@ -3,6 +3,7 @@
 import uuid
 from datetime import UTC, datetime
 
+from auth_guard import AccessLevel, ModuleCode, authorize
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import delete, func, select
 
@@ -35,7 +36,14 @@ def _to_out(row: ConsumerDlq) -> DlqEntryOut:
     )
 
 
-@router.get("", response_model=DlqListResponse, dependencies=[Depends(verify_api_key)])
+@router.get(
+    "",
+    response_model=DlqListResponse,
+    dependencies=[
+        Depends(verify_api_key),
+        Depends(authorize(ModuleCode.M12_PLATFORM_ADMIN, AccessLevel.READ)),
+    ],
+)
 async def list_dlq(
     request: Request,
     limit: int = Query(default=50, ge=1, le=200),
@@ -62,7 +70,14 @@ async def list_dlq(
     )
 
 
-@router.get("/{entry_id}", response_model=DlqEntryOut, dependencies=[Depends(verify_api_key)])
+@router.get(
+    "/{entry_id}",
+    response_model=DlqEntryOut,
+    dependencies=[
+        Depends(verify_api_key),
+        Depends(authorize(ModuleCode.M12_PLATFORM_ADMIN, AccessLevel.READ)),
+    ],
+)
 async def inspect_dlq(request: Request, entry_id: uuid.UUID) -> DlqEntryOut:
     async with request.app.state.session_factory() as session:
         row = await session.get(ConsumerDlq, entry_id)
@@ -72,7 +87,12 @@ async def inspect_dlq(request: Request, entry_id: uuid.UUID) -> DlqEntryOut:
 
 
 @router.post(
-    "/{entry_id}/replay", response_model=ReplayResponse, dependencies=[Depends(verify_api_key)]
+    "/{entry_id}/replay",
+    response_model=ReplayResponse,
+    dependencies=[
+        Depends(verify_api_key),
+        Depends(authorize(ModuleCode.M12_PLATFORM_ADMIN, AccessLevel.WRITE)),
+    ],
 )
 async def replay_dlq(request: Request, entry_id: uuid.UUID) -> ReplayResponse:
     sf = request.app.state.session_factory
@@ -135,7 +155,12 @@ async def replay_dlq(request: Request, entry_id: uuid.UUID) -> ReplayResponse:
 
 
 @router.delete(
-    "/{entry_id}", response_model=DlqDeleteResponse, dependencies=[Depends(verify_api_key)]
+    "/{entry_id}",
+    response_model=DlqDeleteResponse,
+    dependencies=[
+        Depends(verify_api_key),
+        Depends(authorize(ModuleCode.M12_PLATFORM_ADMIN, AccessLevel.WRITE)),
+    ],
 )
 async def delete_dlq(request: Request, entry_id: uuid.UUID) -> DlqDeleteResponse:
     async with request.app.state.session_factory() as session:

@@ -1,0 +1,19 @@
+/* POL-112 District Incidents styles */
+:root { --bg: #f1f5f9; --surface: #fff; --border: #cbd5e1; --text: #0f172a; --muted: #475569; --accent: #312e81; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+.di-header { background: var(--accent); color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+.di-header h1 { margin: 0; font-size: 18px; }
+.di-sub { margin: 2px 0 0; font-size: 12px; color: #c7d2fe; }
+.di-nav { display: flex; align-items: center; gap: 12px; font-size: 12px; }
+.di-nav a { color: #e0e7ff; text-decoration: underline; }
+.di-main { max-width: 1280px; margin: 0 auto; padding: 20px 24px; }
+.di-controls { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.di-controls select, .di-controls button { padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; }
+.di-controls button { background: var(--accent); color: #fff; border: 0; font-weight: 600; cursor: pointer; }
+.di-status { font-size: 12px; color: var(--muted); }
+.di-table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow-x: auto; }
+.di-table { width: 100%; border-collapse: collapse; }
+.di-table th, .di-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #e2e8f0; font-size: 13px; }
+.di-table tr:hover td { background: #f8fafc; cursor: pointer; }
+.di-detail { margin-top: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 12px; overflow-x: auto; }

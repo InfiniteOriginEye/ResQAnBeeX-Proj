@@ -7,13 +7,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY pyproject.toml requirements.txt ./
-COPY app ./app
-COPY config ./config
-COPY alembic.ini ./
-COPY alembic ./alembic
+COPY libs/auth-guard-py /auth-guard-py
+COPY services/s6-emergency-integration/pyproject.toml services/s6-emergency-integration/requirements.txt ./
+COPY services/s6-emergency-integration/app ./app
+COPY services/s6-emergency-integration/config ./config
+COPY services/s6-emergency-integration/alembic.ini ./
+COPY services/s6-emergency-integration/alembic ./alembic
 
-RUN pip install --upgrade pip && pip install -r requirements.txt
+RUN pip install --upgrade pip && pip install --no-cache-dir /auth-guard-py && pip install -r requirements.txt
 
 EXPOSE 8006
 

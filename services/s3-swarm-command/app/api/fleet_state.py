@@ -3,7 +3,8 @@
 import uuid
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Request
+from auth_guard import AccessLevel, ModuleCode, authorize
+from fastapi import APIRouter, Depends, Request
 
 from app.fleet.state_builder import build_fleet_state_event
 from app.schemas import FleetStateListResponse, FleetStateSnapshot
@@ -13,7 +14,11 @@ router = APIRouter()
 _BOOTSTRAP_PLACEHOLDER_MISSION_ID = uuid.UUID(int=0)
 
 
-@router.get("/api/v1/fleet-state", response_model=FleetStateListResponse)
+@router.get(
+    "/api/v1/fleet-state",
+    response_model=FleetStateListResponse,
+    dependencies=[Depends(authorize(ModuleCode.M4_SWARM_OPS, AccessLevel.READ))],
+)
 async def get_fleet_state(request: Request) -> FleetStateListResponse:
     """Return reserved counts per subtype for every configured base, sorted by base_id."""
     registry = request.app.state.fleet_registry

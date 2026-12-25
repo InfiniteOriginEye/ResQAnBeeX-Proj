@@ -39,8 +39,12 @@ class Consumer(Protocol):
     async def run(self, on_triage: TriageHandler) -> None: ...
 
 
-def decode_triage_message(raw_bytes: bytes) -> tuple[TriageIn | None, str | None]:
-    """Decode flat S9 TriageResult JSON directly into TriageIn."""
+def decode_triage_message(
+    raw_bytes: bytes,
+    *,
+    approval_required: bool = False,
+) -> tuple[TriageIn | None, str | None]:
+    """Decode `incidents.approved` (`triage_snapshot`) or flat `triage.completed` into TriageIn."""
     try:
         raw = json.loads(raw_bytes.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -49,8 +53,15 @@ def decode_triage_message(raw_bytes: bytes) -> tuple[TriageIn | None, str | None
     if not isinstance(raw, dict):
         return None, "payload_must_be_object"
 
+    payload: Any = raw
+    if approval_required:
+        snap = raw.get("triage_snapshot")
+        if not isinstance(snap, dict):
+            return None, "approval_schema_invalid: missing triage_snapshot"
+        payload = snap
+
     try:
-        model = TriageIn.model_validate(raw)
+        model = TriageIn.model_validate(payload)
     except ValidationError as exc:
         return None, f"triage_schema_invalid: {exc.errors()}"
 
@@ -77,13 +88,15 @@ async def handle_raw_triage_message(
     bus: str,
     on_triage: TriageHandler,
     dlq_publish: DlqPublisher | None = None,
+    *,
+    approval_required: bool = False,
 ) -> bool:
-    """Handle one raw `triage.completed` message.
+    """Handle one raw `incidents.approved` (or legacy `triage.completed`) message.
 
     Returns True when offset/ack should commit (success or DLQ'd permanently).
     """
     raw_text = raw_bytes.decode("utf-8", errors="replace")
-    triage, err = decode_triage_message(raw_bytes)
+    triage, err = decode_triage_message(raw_bytes, approval_required=approval_required)
     if err is not None or triage is None:
         TRIAGE_MALFORMED_TOTAL.labels(bus=bus).inc()
         logger.warning("s6.consume.malformed", bus=bus, reason="triage_schema_invalid", error=err)

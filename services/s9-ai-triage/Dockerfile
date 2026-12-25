@@ -7,14 +7,15 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY pyproject.toml requirements.txt ./
-COPY app ./app
-COPY config ./config
-COPY ml ./ml
-COPY alembic.ini ./
-COPY alembic ./alembic
+COPY libs/auth-guard-py /auth-guard-py
+COPY services/s9-ai-triage/pyproject.toml services/s9-ai-triage/requirements.txt ./
+COPY services/s9-ai-triage/app ./app
+COPY services/s9-ai-triage/config ./config
+COPY services/s9-ai-triage/ml ./ml
+COPY services/s9-ai-triage/alembic.ini ./
+COPY services/s9-ai-triage/alembic ./alembic
 
-RUN pip install --upgrade pip && pip install -r requirements.txt && test -f ml/model.joblib
+RUN pip install --upgrade pip && pip install --no-cache-dir /auth-guard-py && pip install -r requirements.txt && test -f ml/model.joblib
 
 EXPOSE 8009
 

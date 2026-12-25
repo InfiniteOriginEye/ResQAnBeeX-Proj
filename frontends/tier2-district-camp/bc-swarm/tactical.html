@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BC-SWARM Tactical Console | ResQAnBeeX</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="/shared/console-nav.css">
+  <link rel="stylesheet" href="tactical.css">
+</head>
+<body>
+  <header class="tac-header">
+    <div>
+      <h1>BC-SWARM — Tactical Swarm Command Console (M4)</h1>
+      <p class="tac-sub">Mission lifecycle controls, fleet state, and live telemetry (5s polling)</p>
+    </div>
+    <nav class="tac-nav">
+      <a href="/shared/map.html" target="_blank" rel="noopener noreferrer" data-module="M4_SWARM_OPS" data-level="R">Map View</a>
+      <a href="/shared/history.html" target="_blank" rel="noopener noreferrer" data-module="M4_SWARM_OPS" data-level="R">Mission History</a>
+      <a href="/seoc-duty/review-queue.html" data-module="M3_APPROVAL" data-level="R">Review Queue</a>
+      <a href="/shared/analytics.html" target="_blank" rel="noopener noreferrer" data-module="M10_REPORTING_SITREP" data-level="R">Analytics</a>
+      <a href="/shared/dlq.html" target="_blank" rel="noopener noreferrer" data-module="M12_PLATFORM_ADMIN" data-level="R">DLQ Monitor</a>
+      <span class="cn-role-badge" data-role-badge>Role: BC-SWARM</span>
+      <button id="tac-refresh" type="button">Refresh</button>
+    </nav>
+  </header>
+
+  <main class="tac-main">
+    <div id="tac-status" class="tac-status" role="status"></div>
+    <div id="tac-denied" class="tac-denied" hidden></div>
+
+    <div class="tac-grid">
+      <section class="tac-panel">
+        <h2>Active Missions (in_progress / assigned)</h2>
+        <div id="tac-active-missions" class="tac-list"></div>
+        <h3>Recent Completed / Aborted</h3>
+        <div id="tac-past-missions" class="tac-list"></div>
+      </section>
+
+      <section class="tac-panel">
+        <h2>Fleet State (7 Bases)</h2>
+        <div id="tac-fleet-state" class="tac-fleet"></div>
+      </section>
+    </div>
+
+    <section class="tac-panel tac-map-panel">
+      <h2>Tactical Map (Bases, Hazards, Missions &amp; Drone Telemetry)</h2>
+      <div id="tac-map" class="tac-map"></div>
+      <div id="tac-map-fallback" class="tac-fallback" hidden>Leaflet CDN unavailable — showing telemetry count only.</div>
+    </section>
+
+    <section id="tac-detail" class="tac-panel" hidden>
+      <h2>Selected Mission Timeline</h2>
+      <div id="tac-detail-body" class="tac-list"></div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="/shared/console-nav.js"></script>
+  <script>
+    window.CONSOLE_CONFIG = {
+      role: "BC-SWARM",
+      apiKey: "dev-key-change-me",
+      s1BaseUrl: "http://localhost:18001",
+      s3BaseUrl: "http://localhost:18003",
+      s45BaseUrl: "http://localhost:18004",
+      s6BaseUrl: "http://localhost:18006",
+      s1WsUrl: "ws://localhost:18001/ws/incidents",
+      refreshMs: 5000
+    };
+  </script>
+  <script type="module" src="tactical.js"></script>
+</body>
+</html>

@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import structlog
+from auth_guard import AccessLevel, ModuleCode, authorize
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from slowapi import Limiter
 from sqlalchemy import delete, func, select
@@ -148,7 +149,11 @@ async def _replay_one(session, entry_id: uuid.UUID, key_hash: str, service_name:
 def create_dlq_admin_router(limiter: Limiter) -> APIRouter:
     router = APIRouter(prefix="/api/v1/admin/dlq", tags=["dlq-admin"])
 
-    @router.get("", response_model=DlqListResponse)
+    @router.get(
+        "",
+        response_model=DlqListResponse,
+        dependencies=[Depends(authorize(ModuleCode.M12_PLATFORM_ADMIN, AccessLevel.READ))],
+    )
     async def list_dlq_endpoint(
         request: Request,
         limit: int = Query(default=50, ge=1),
@@ -195,7 +200,11 @@ def create_dlq_admin_router(limiter: Limiter) -> APIRouter:
             summary=DlqListSummary(outbox_count=outbox_count, consumer_count=0),
         )
 
-    @router.post("/bulk-replay", response_model=BulkReplayResponse)
+    @router.post(
+        "/bulk-replay",
+        response_model=BulkReplayResponse,
+        dependencies=[Depends(authorize(ModuleCode.M12_PLATFORM_ADMIN, AccessLevel.WRITE))],
+    )
     @limiter.limit("3/minute", key_func=api_key_rate_limit_key)
     async def bulk_replay_endpoint(
         request: Request,
@@ -250,7 +259,11 @@ def create_dlq_admin_router(limiter: Limiter) -> APIRouter:
             bulk_replayed_at=now,
         )
 
-    @router.get("/{entry_id}", response_model=DlqEntryOut)
+    @router.get(
+        "/{entry_id}",
+        response_model=DlqEntryOut,
+        dependencies=[Depends(authorize(ModuleCode.M12_PLATFORM_ADMIN, AccessLevel.READ))],
+    )
     async def inspect_dlq_endpoint(
         request: Request,
         entry_id: uuid.UUID,
@@ -263,7 +276,11 @@ def create_dlq_admin_router(limiter: Limiter) -> APIRouter:
             raise HTTPException(status_code=404, detail="DLQ entry not found")
         return _to_entry_out(row, include_payload=include_payload)
 
-    @router.post("/{entry_id}/replay", response_model=ReplayResponse)
+    @router.post(
+        "/{entry_id}/replay",
+        response_model=ReplayResponse,
+        dependencies=[Depends(authorize(ModuleCode.M12_PLATFORM_ADMIN, AccessLevel.WRITE))],
+    )
     @limiter.limit("10/minute", key_func=api_key_rate_limit_key)
     async def replay_dlq_endpoint(
         request: Request,
@@ -275,7 +292,11 @@ def create_dlq_admin_router(limiter: Limiter) -> APIRouter:
             res = await _replay_one(session, entry_id, key_hash, settings.service_name)
         return ReplayResponse(**res)
 
-    @router.delete("/{entry_id}", response_model=DlqDeleteResponse)
+    @router.delete(
+        "/{entry_id}",
+        response_model=DlqDeleteResponse,
+        dependencies=[Depends(authorize(ModuleCode.M12_PLATFORM_ADMIN, AccessLevel.WRITE))],
+    )
     async def delete_dlq_endpoint(
         request: Request,
         entry_id: uuid.UUID,

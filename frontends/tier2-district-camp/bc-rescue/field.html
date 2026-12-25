@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BC-RESCUE Field Console | ResQAnBeeX</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="/shared/console-nav.css">
+  <link rel="stylesheet" href="field.css">
+</head>
+<body>
+  <header class="fld-header">
+    <div>
+      <h1>BC-RESCUE — Field Coordination Console (Read-Only)</h1>
+      <p class="fld-sub">Mission routes, incident context, and survivor estimates (M6/M8 writes land in Phase 30+)</p>
+    </div>
+    <nav class="fld-nav">
+      <a href="/shared/map.html" target="_blank" rel="noopener noreferrer" data-module="M4_SWARM_OPS" data-level="R">Map View</a>
+      <a href="/shared/history.html" target="_blank" rel="noopener noreferrer" data-module="M4_SWARM_OPS" data-level="R">Mission History</a>
+      <a href="/shared/analytics.html" target="_blank" rel="noopener noreferrer" data-module="M10_REPORTING_SITREP" data-level="R">Analytics</a>
+      <span class="cn-role-badge" data-role-badge>Role: BC-RESCUE</span>
+      <button id="fld-refresh" type="button">Refresh</button>
+    </nav>
+  </header>
+
+  <main class="fld-main">
+    <div id="fld-status" class="fld-status" role="status"></div>
+    <div id="fld-banner" class="fld-banner" hidden></div>
+
+    <div class="fld-tabs" role="tablist">
+      <button type="button" data-tab="missions" class="active">Active Missions</button>
+      <button type="button" data-tab="routes">Routes</button>
+      <button type="button" data-tab="survivors">Survivor Estimate</button>
+    </div>
+
+    <section id="tab-missions" class="fld-panel">
+      <h2>Active Missions</h2>
+      <div id="fld-missions-list" class="fld-list"></div>
+    </section>
+
+    <section id="tab-routes" class="fld-panel" hidden>
+      <h2>Mission Routes (Straight Base → Incident Waypoints)</h2>
+      <div id="fld-map" class="fld-map"></div>
+      <div id="fld-waypoints" class="fld-list"></div>
+    </section>
+
+    <section id="tab-survivors" class="fld-panel" hidden>
+      <h2>Survivor Estimates (Read-Only — M6 Writes in Phase 30+)</h2>
+      <div id="fld-survivor-total" class="fld-total"></div>
+      <div id="fld-survivor-list" class="fld-list"></div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="/shared/console-nav.js"></script>
+  <script>
+    window.CONSOLE_CONFIG = {
+      role: "BC-RESCUE",
+      apiKey: "dev-key-change-me",
+      s1BaseUrl: "http://localhost:18001",
+      s3BaseUrl: "http://localhost:18003",
+      s6BaseUrl: "http://localhost:18006",
+      s45BaseUrl: "http://localhost:18004"
+    };
+  </script>
+  <script type="module" src="field.js"></script>
+</body>
+</html>

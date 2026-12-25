@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>M3 Review Queue | SEOC | ResQAnBeeX</title>
+  <link rel="stylesheet" href="review-queue.css">
+  <link rel="stylesheet" href="/shared/console-nav.css">
+</head>
+<body>
+  <header class="rq-header">
+    <div>
+      <h1>ResQAnBeeX — M3 Human Approval Queue (S2)</h1>
+      <p class="rq-sub">Review AI triage outputs before dispatch to S6 Emergency Integration</p>
+    </div>
+    <div class="rq-header-right">
+      <span id="rq-role-pill" data-role-badge class="rq-pill">Role: —</span>
+      <a class="rq-link" data-module="M10_REPORTING_SITREP" data-level="R" href="situation.html">Current Situation</a>
+      <a class="rq-link" data-module="M4_SWARM_OPS" data-level="R" href="/shared/map.html" target="_blank" rel="noopener noreferrer">Map View</a>
+      <a class="rq-link" href="index.html">← SEOC Duty Desk</a>
+    </div>
+  </header>
+
+  <main class="rq-main">
+    <section class="rq-summary" id="rq-summary">
+      <div class="rq-card"><span class="rq-label">Pending</span><strong id="cnt-pending">0</strong></div>
+      <div class="rq-card"><span class="rq-label">Approved</span><strong id="cnt-approved">0</strong></div>
+      <div class="rq-card"><span class="rq-label">Auto-Approved</span><strong id="cnt-auto">0</strong></div>
+      <div class="rq-card"><span class="rq-label">Escalated</span><strong id="cnt-escalated">0</strong></div>
+      <div class="rq-card"><span class="rq-label">Rejected</span><strong id="cnt-rejected">0</strong></div>
+    </section>
+
+    <section class="rq-controls">
+      <select id="filter-status" aria-label="Status filter">
+        <option value="">All statuses</option>
+        <option value="pending" selected>pending</option>
+        <option value="approved">approved</option>
+        <option value="auto_approved">auto_approved</option>
+        <option value="escalated">escalated</option>
+        <option value="rejected">rejected</option>
+      </select>
+      <input id="filter-city" type="text" placeholder="Filter city (e.g. delhi)">
+      <select id="filter-severity" aria-label="Severity filter">
+        <option value="">All severities</option>
+        <option value="critical">critical</option>
+        <option value="high">high</option>
+        <option value="medium">medium</option>
+        <option value="low">low</option>
+      </select>
+      <button id="btn-refresh" type="button">Refresh</button>
+    </section>
+
+    <div id="rq-status" class="rq-status" role="status"></div>
+
+    <section class="rq-table-wrap">
+      <table class="rq-table">
+        <thead>
+          <tr>
+            <th>Incident</th>
+            <th>City</th>
+            <th>Severity / Tier</th>
+            <th>Triage</th>
+            <th>Status</th>
+            <th>SLA</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="rq-tbody"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="/shared/console-nav.js"></script>
+  <script>
+    window.CONSOLE_CONFIG = {
+      role: "SEOC-MISSN",
+      apiKey: "dev-key-change-me",
+      s1BaseUrl: "http://localhost:18001",
+      s2BaseUrl: "http://localhost:18002",
+    };
+    window.REVIEW_QUEUE_CONFIG = {
+      s2BaseUrl: "http://localhost:18002",
+      apiKey: "dev-key-change-me",
+      role: "SEOC-MISSN",
+      refreshMs: 5000,
+      slaWarningThresholdSeconds: 30,
+    };
+  </script>
+  <script type="module" src="review-queue.js"></script>
+</body>
+</html>

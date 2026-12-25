@@ -92,6 +92,7 @@ def build_composite_consumer(settings: Settings) -> CompositeConsumer:
                 topic=settings.kafka_consume_topic,
                 group_id=settings.kafka_consumer_group,
                 dlq_topic=settings.kafka_dlq_topic,
+                approval_required=settings.approval_required,
             )
         )
     if settings.event_bus_mode in {"nats", "both"}:
@@ -101,6 +102,7 @@ def build_composite_consumer(settings: Settings) -> CompositeConsumer:
                 subject=settings.nats_consume_subject,
                 durable=settings.kafka_consumer_group,
                 dlq_subject=settings.nats_dlq_subject,
+                approval_required=settings.approval_required,
             )
         )
     return CompositeConsumer(consumers)
@@ -330,7 +332,7 @@ def create_app(
         allow_origins=settings.resolved_cors_origins(),
         allow_credentials=False,
         allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "X-API-Key"],
+        allow_headers=["Content-Type", "X-API-Key", "X-Role"],
         expose_headers=[],
     )
     app.add_middleware(SlowAPIMiddleware)

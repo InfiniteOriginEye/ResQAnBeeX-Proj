@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Current Situation (SITREP Draft) | SEOC | ResQAnBeeX</title>
+  <link rel="stylesheet" href="/shared/console-nav.css">
+  <link rel="stylesheet" href="situation.css">
+</head>
+<body>
+  <header class="sit-header">
+    <div>
+      <h1>SEOC — Current Situation (Read-Only SITREP Draft)</h1>
+      <p class="sit-sub">Executive snapshot from S10 analytics, S1 incidents, S2 review queue, and S3 missions</p>
+    </div>
+    <nav class="sit-nav">
+      <a href="/seoc-duty/index.html">Duty Desk</a>
+      <a href="/seoc-duty/review-queue.html" data-module="M3_APPROVAL" data-level="R">Review Queue</a>
+      <a href="/shared/map.html" target="_blank" rel="noopener noreferrer" data-module="M4_SWARM_OPS" data-level="R">Map View</a>
+      <a href="/shared/history.html" target="_blank" rel="noopener noreferrer" data-module="M4_SWARM_OPS" data-level="R">Mission History</a>
+      <a href="/shared/analytics.html" target="_blank" rel="noopener noreferrer" data-module="M10_REPORTING_SITREP" data-level="R">Analytics</a>
+      <a href="/shared/dlq.html" target="_blank" rel="noopener noreferrer" data-module="M12_PLATFORM_ADMIN" data-level="R">DLQ Monitor</a>
+      <span class="cn-role-badge" data-role-badge>Role: —</span>
+      <button id="sit-refresh" type="button">Refresh</button>
+    </nav>
+  </header>
+
+  <main class="sit-main">
+    <div id="sit-status" class="sit-status" role="status"></div>
+    <section class="sit-metrics" id="sit-metrics"></section>
+
+    <div class="sit-grid">
+      <section class="sit-panel">
+        <h2>Active Missions by Status</h2>
+        <div id="sit-missions-status" class="sit-list"></div>
+      </section>
+
+      <section class="sit-panel">
+        <h2>Top 5 Recent High-Severity Incidents</h2>
+        <div id="sit-recent-incidents" class="sit-list"></div>
+      </section>
+    </div>
+
+    <section class="sit-panel sit-full">
+      <h2>Base Fleet Utilization (7 Cities)</h2>
+      <div class="sit-table-wrap">
+        <table class="sit-table">
+          <thead>
+            <tr>
+              <th>Base</th>
+              <th>Missions (24h)</th>
+              <th>Missions (7d)</th>
+              <th>Quadcopters</th>
+              <th>Heavy Lift</th>
+            </tr>
+          </thead>
+          <tbody id="sit-bases-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+    <p class="sit-note">Read-only analytics summary. Formal NDMA SITREP drafting/export (M10 write endpoints) lands in Phase 30+.</p>
+  </main>
+
+  <script src="/shared/console-nav.js"></script>
+  <script>
+    window.CONSOLE_CONFIG = {
+      role: "SEOC-MISSN",
+      apiKey: "dev-key-change-me",
+      s1BaseUrl: "http://localhost:18001",
+      s2BaseUrl: "http://localhost:18002",
+      s3BaseUrl: "http://localhost:18003",
+      s10BaseUrl: "http://localhost:18010",
+      refreshMs: 30000
+    };
+  </script>
+  <script type="module" src="situation.js"></script>
+</body>
+</html>

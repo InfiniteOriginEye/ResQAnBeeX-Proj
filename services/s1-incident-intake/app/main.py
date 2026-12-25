@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager, suppress
 from typing import Annotated
 
 import structlog
+from auth_guard import AccessLevel, ModuleCode, authorize
 from fastapi import (
     Depends,
     FastAPI,
@@ -25,6 +26,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.auth import router as auth_router
 from app.api.dlq_admin import create_dlq_admin_router
 from app.api.health import router as health_router
 from app.api.webhooks import create_webhooks_router
@@ -174,7 +176,7 @@ def create_app(
         allow_origins=cors_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Content-Type", "X-API-Key"],
+        allow_headers=["Content-Type", "X-API-Key", "X-Role"],
         expose_headers=[],
     )
     app.add_middleware(SlowAPIMiddleware)
@@ -211,6 +213,7 @@ def create_app(
         )
 
     app.include_router(health_router)
+    app.include_router(auth_router)
     app.include_router(create_webhooks_router(app_limiter, settings.rate_limit_ingest))
     app.include_router(create_dlq_admin_router(app_limiter))
     app.include_router(ws_router)
@@ -223,7 +226,10 @@ def create_app(
         "/api/v1/incidents",
         response_model=IncidentOut,
         status_code=status.HTTP_201_CREATED,
-        dependencies=[Depends(_verify_api_key)],
+        dependencies=[
+            Depends(_verify_api_key),
+            Depends(authorize(ModuleCode.M1_INTAKE, AccessLevel.WRITE)),
+        ],
     )
     @app_limiter.limit(settings.rate_limit_ingest)
     async def create_incident(
@@ -248,7 +254,11 @@ def create_app(
             ) from exc
         return IncidentOut.model_validate(incident)
 
-    @app.get("/api/v1/incidents", response_model=IncidentListResponse)
+    @app.get(
+        "/api/v1/incidents",
+        response_model=IncidentListResponse,
+        dependencies=[Depends(authorize(ModuleCode.M1_INTAKE, AccessLevel.READ))],
+    )
     async def get_incidents(
         severity: str | None = Query(default=None),
         incident_type: str | None = Query(default=None),
@@ -272,7 +282,11 @@ def create_app(
             offset=offset,
         )
 
-    @app.get("/api/v1/incidents/{incident_id}", response_model=IncidentOut)
+    @app.get(
+        "/api/v1/incidents/{incident_id}",
+        response_model=IncidentOut,
+        dependencies=[Depends(authorize(ModuleCode.M1_INTAKE, AccessLevel.READ))],
+    )
     async def get_incident_by_id(
         incident_id: uuid.UUID,
         session: AsyncSession = Depends(_get_db_session),

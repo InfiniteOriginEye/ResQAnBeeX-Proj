@@ -2,7 +2,8 @@
 
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, HTTPException, Query, Request, status
+from auth_guard import AccessLevel, ModuleCode, authorize
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, select
 
 from app.clients.s3_client import FetchFailed
@@ -29,7 +30,11 @@ from app.schemas import (
     WindowActivity,
 )
 
-router = APIRouter(prefix="/api/v1/analytics", tags=["analytics"])
+router = APIRouter(
+    prefix="/api/v1/analytics",
+    tags=["analytics"],
+    dependencies=[Depends(authorize(ModuleCode.M10_REPORTING_SITREP, AccessLevel.READ))],
+)
 
 TIMELINE_MAX_ROWS = 500
 

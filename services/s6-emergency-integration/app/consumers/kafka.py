@@ -19,16 +19,18 @@ class KafkaTriageConsumer:
     def __init__(
         self,
         bootstrap_servers: str,
-        topic: str = "triage.completed",
+        topic: str = "incidents.approved",
         group_id: str = "s6-emergency-integration",
         dlq_topic: str = "triage.dlq",
         consumer_client: Any | None = None,
         dlq_producer: Any | None = None,
+        approval_required: bool = False,
     ) -> None:
         self.bootstrap_servers = bootstrap_servers
         self.topic = topic
         self.group_id = group_id
         self.dlq_topic = dlq_topic
+        self.approval_required = approval_required
         self._consumer = consumer_client
         self._dlq_producer = dlq_producer
         self.is_running = False
@@ -86,6 +88,7 @@ class KafkaTriageConsumer:
                 bus=self.name,
                 on_triage=on_triage,
                 dlq_publish=self._publish_dlq,
+                approval_required=self.approval_required,
             )
         except Exception as exc:
             logger.error("s6.consume.error", bus=self.name, error=str(exc))

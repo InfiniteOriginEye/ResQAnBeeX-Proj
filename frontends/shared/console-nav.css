@@ -1,0 +1,21 @@
+/* Minimal shared styling helpers for role-aware console navigation (Phase 29) */
+.cn-banner {
+  background: #fef3c7;
+  color: #78350f;
+  border-bottom: 1px solid #f59e0b;
+  padding: 8px 16px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cn-role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #ffffff;
+  color: #1e3a8a;
+  border: 1px solid #cbd5e1;
+}

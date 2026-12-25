@@ -7,6 +7,7 @@
   <meta name="s1-api-key" content="dev-key-change-me">
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="/shared/theme.css">
+  <link rel="stylesheet" href="/shared/console-nav.css">
   <link rel="stylesheet" href="/shared/s1-incident-widget.css">
 </head>
 <body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
@@ -20,12 +21,14 @@
       </div>
     </div>
     <div class="flex items-center space-x-3 text-xs">
-      <a href="/shared/map.html" target="_blank" rel="noopener noreferrer" class="bg-blue-700 hover:bg-blue-600 text-white font-semibold px-3 py-1 rounded-full transition">🗺️ Map View</a>
-      <a href="/shared/history.html" target="_blank" rel="noopener noreferrer" class="bg-blue-700 hover:bg-blue-600 text-white font-semibold px-3 py-1 rounded-full transition">📜 Mission History</a>
-      <a href="/shared/dlq.html" target="_blank" rel="noopener noreferrer" class="bg-blue-700 hover:bg-blue-600 text-white font-semibold px-3 py-1 rounded-full transition">DLQ Monitor</a>
-      <a href="/shared/analytics.html" target="_blank" rel="noopener noreferrer" class="bg-blue-700 hover:bg-blue-600 text-white font-semibold px-3 py-1 rounded-full transition">Analytics</a>
+      <a href="/shared/map.html" target="_blank" rel="noopener noreferrer" data-module="M4_SWARM_OPS" data-level="R" class="bg-blue-700 hover:bg-blue-600 text-white font-semibold px-3 py-1 rounded-full transition">🗺️ Map View</a>
+      <a href="/seoc-duty/review-queue.html" data-module="M3_APPROVAL" data-level="R" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-3 py-1 rounded-full transition">Review Queue</a>
+      <a href="/seoc-duty/situation.html" data-module="M10_REPORTING_SITREP" data-level="R" class="bg-blue-700 hover:bg-blue-600 text-white font-semibold px-3 py-1 rounded-full transition">Current Situation</a>
+      <a href="/shared/history.html" target="_blank" rel="noopener noreferrer" data-module="M4_SWARM_OPS" data-level="R" class="bg-blue-700 hover:bg-blue-600 text-white font-semibold px-3 py-1 rounded-full transition">📜 Mission History</a>
+      <a href="/shared/dlq.html" target="_blank" rel="noopener noreferrer" data-module="M12_PLATFORM_ADMIN" data-level="R" class="bg-blue-700 hover:bg-blue-600 text-white font-semibold px-3 py-1 rounded-full transition">DLQ Monitor</a>
+      <a href="/shared/analytics.html" target="_blank" rel="noopener noreferrer" data-module="M10_REPORTING_SITREP" data-level="R" class="bg-blue-700 hover:bg-blue-600 text-white font-semibold px-3 py-1 rounded-full transition">Analytics</a>
       <span id="clock" class="font-mono text-blue-200 bg-blue-950 px-2.5 py-1 rounded">--:--:-- UTC</span>
-      <span class="bg-white text-blue-900 font-bold px-3 py-1 rounded-full">📥 SEOC-DUTY</span>
+      <span data-role-badge class="bg-white text-blue-900 font-bold px-3 py-1 rounded-full">Role: SEOC-MISSN</span>
       <button onclick="ResQ.logout()" class="text-blue-200 hover:text-white underline font-semibold ml-2">⏻ Logout</button>
     </div>
   </header>
@@ -68,6 +71,22 @@
     </aside>
   </main>
 
+  <script src="/shared/console-nav.js"></script>
+  <script>
+    window.CONSOLE_CONFIG = {
+      role: "SEOC-MISSN",
+      apiKey: "dev-key-change-me",
+      s1BaseUrl: "http://localhost:18001",
+      s2BaseUrl: "http://localhost:18002",
+      s3BaseUrl: "http://localhost:18003",
+      s45BaseUrl: "http://localhost:18004",
+      s6BaseUrl: "http://localhost:18006",
+      s10BaseUrl: "http://localhost:18010"
+    };
+    document.addEventListener("DOMContentLoaded", () => {
+      if (window.ConsoleNav) window.ConsoleNav.init();
+    });
+  </script>
   <script src="/shared/resq-sdk.js"></script>
   <script src="/shared/s1-incident-widget.js"></script>
   <script>

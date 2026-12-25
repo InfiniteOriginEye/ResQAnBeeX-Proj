@@ -1,0 +1,111 @@
+/* ResQAnBeeX S2 Review Queue styles (light theme) */
+:root {
+  --bg: #f1f5f9;
+  --surface: #ffffff;
+  --border: #cbd5e1;
+  --text: #0f172a;
+  --muted: #475569;
+  --accent: #1e3a8a;
+  --ok: #047857;
+  --warn: #b45309;
+  --bad: #b91c1c;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.rq-header {
+  background: var(--accent);
+  color: #fff;
+  padding: 14px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.rq-header h1 { margin: 0; font-size: 18px; }
+.rq-sub { margin: 2px 0 0; font-size: 12px; color: #dbeafe; }
+.rq-header-right { display: flex; align-items: center; gap: 12px; }
+.rq-pill {
+  background: #fff;
+  color: var(--accent);
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+.rq-link { color: #dbeafe; text-decoration: underline; font-size: 13px; }
+
+.rq-main { padding: 20px 24px; max-width: 1320px; margin: 0 auto; }
+.rq-summary {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.rq-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rq-label { font-size: 12px; color: var(--muted); }
+.rq-card strong { font-size: 22px; }
+
+.rq-controls { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.rq-controls select, .rq-controls input, .rq-controls button {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 10px;
+  background: var(--surface);
+  color: var(--text);
+}
+.rq-controls button { background: var(--accent); color: #fff; cursor: pointer; font-weight: 600; }
+
+.rq-status { min-height: 20px; margin-bottom: 8px; color: var(--muted); font-size: 12px; }
+.rq-table-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow-x: auto;
+}
+.rq-table { width: 100%; border-collapse: collapse; }
+.rq-table th, .rq-table td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: top;
+}
+.rq-table th { background: #f8fafc; font-size: 12px; text-transform: uppercase; color: var(--muted); }
+.rq-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.rq-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.rq-btn {
+  border: 0;
+  border-radius: 6px;
+  padding: 5px 9px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rq-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.rq-btn-approve { background: var(--ok); }
+.rq-btn-reject { background: var(--bad); }
+.rq-btn-escalate { background: var(--warn); }
+.rq-sla-warn { color: var(--bad); font-weight: 700; }

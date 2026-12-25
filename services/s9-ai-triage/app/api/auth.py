@@ -4,7 +4,10 @@ import hashlib
 import hmac
 from typing import Annotated
 
+from auth_guard import get_current_role
 from fastapi import Header, HTTPException, Request, status
+
+__all__ = ["api_key_rate_limit_key", "get_current_role", "verify_api_key"]
 
 
 def verify_api_key(

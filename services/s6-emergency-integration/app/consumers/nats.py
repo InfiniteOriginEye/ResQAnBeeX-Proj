@@ -21,14 +21,16 @@ class NATSTriageConsumer:
     def __init__(
         self,
         url: str,
-        subject: str = "triage.completed",
+        subject: str = "incidents.approved",
         durable: str = "s6-emergency-integration",
         dlq_subject: str = "triage.dlq",
+        approval_required: bool = False,
     ) -> None:
         self.url = url
         self.subject = subject
         self.durable = durable
         self.dlq_subject = dlq_subject
+        self.approval_required = approval_required
         self._nc: NATSClient | None = None
         self._js: JetStreamContext | None = None
         self._sub: Any = None
@@ -98,6 +100,7 @@ class NATSTriageConsumer:
                             bus=self.name,
                             on_triage=on_triage,
                             dlq_publish=self._publish_dlq,
+                            approval_required=self.approval_required,
                         )
                         if ok:
                             await msg.ack()

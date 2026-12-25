@@ -1,5 +1,6 @@
 """Authenticated admin endpoints for S3 Swarm Command (manual sweep trigger)."""
 
+from auth_guard import AccessLevel, ModuleCode, authorize
 from fastapi import APIRouter, Depends, Request
 
 from app.api.auth import verify_api_key
@@ -10,7 +11,11 @@ from app.sweeper import sweep_once_detailed
 router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
 
 
-@router.get("/config", response_model=BasesConfigOut)
+@router.get(
+    "/config",
+    response_model=BasesConfigOut,
+    dependencies=[Depends(authorize(ModuleCode.M12_PLATFORM_ADMIN, AccessLevel.READ))],
+)
 async def get_config(request: Request) -> BasesConfigOut:
     """Open canonical view of static base capacities loaded from bases.yaml."""
     registry = request.app.state.fleet_registry
@@ -27,7 +32,14 @@ async def get_config(request: Request) -> BasesConfigOut:
     return BasesConfigOut(bases=bases, source="bases.yaml", config_version="1.0")
 
 
-@router.post("/sweep", response_model=SweepResponse, dependencies=[Depends(verify_api_key)])
+@router.post(
+    "/sweep",
+    response_model=SweepResponse,
+    dependencies=[
+        Depends(verify_api_key),
+        Depends(authorize(ModuleCode.M12_PLATFORM_ADMIN, AccessLevel.WRITE)),
+    ],
+)
 async def manual_sweep(request: Request) -> SweepResponse:
     result = await sweep_once_detailed(
         session_factory=request.app.state.session_factory,

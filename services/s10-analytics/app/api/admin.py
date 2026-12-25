@@ -1,5 +1,6 @@
 """Authenticated S10 admin endpoints (/api/v1/admin/rollup/refresh)."""
 
+from auth_guard import AccessLevel, ModuleCode, authorize
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from app.api.auth import verify_api_key
@@ -12,7 +13,10 @@ router = APIRouter(prefix="/api/v1/admin", tags=["admin"])
 @router.post(
     "/rollup/refresh",
     response_model=RollupRefreshResponse,
-    dependencies=[Depends(verify_api_key)],
+    dependencies=[
+        Depends(verify_api_key),
+        Depends(authorize(ModuleCode.M12_PLATFORM_ADMIN, AccessLevel.WRITE)),
+    ],
 )
 async def refresh_rollups(request: Request) -> RollupRefreshResponse:
     settings = request.app.state.settings

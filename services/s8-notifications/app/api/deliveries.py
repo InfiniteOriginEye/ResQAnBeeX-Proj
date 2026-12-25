@@ -3,6 +3,7 @@
 import uuid
 from datetime import UTC, datetime
 
+from auth_guard import AccessLevel, ModuleCode, authorize
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from slowapi import Limiter
 from sqlalchemy import delete, func, select
@@ -26,7 +27,11 @@ def _utc(dt: datetime | None) -> datetime | None:
 def create_deliveries_router(limiter: Limiter) -> APIRouter:
     router = APIRouter(prefix="/api/v1/deliveries", tags=["deliveries"])
 
-    @router.get("", response_model=DeliveryListResponse)
+    @router.get(
+        "",
+        response_model=DeliveryListResponse,
+        dependencies=[Depends(authorize(ModuleCode.M12_PLATFORM_ADMIN, AccessLevel.READ))],
+    )
     async def list_deliveries(
         request: Request,
         subscription_id: uuid.UUID | None = Query(default=None),
@@ -147,7 +152,11 @@ def create_deliveries_router(limiter: Limiter) -> APIRouter:
                 summary=summary,
             )
 
-    @router.get("/{delivery_id}", response_model=DeliveryOut)
+    @router.get(
+        "/{delivery_id}",
+        response_model=DeliveryOut,
+        dependencies=[Depends(authorize(ModuleCode.M12_PLATFORM_ADMIN, AccessLevel.READ))],
+    )
     async def get_delivery(request: Request, delivery_id: uuid.UUID) -> DeliveryOut:
         async with request.app.state.session_factory() as session:
             row = await session.get(NotificationDelivery, delivery_id)
@@ -157,7 +166,11 @@ def create_deliveries_router(limiter: Limiter) -> APIRouter:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Delivery not found")
         return DeliveryOut.model_validate(row)
 
-    @router.post("/{delivery_id}/retry", response_model=DeliveryRetryResponse)
+    @router.post(
+        "/{delivery_id}/retry",
+        response_model=DeliveryRetryResponse,
+        dependencies=[Depends(authorize(ModuleCode.M12_PLATFORM_ADMIN, AccessLevel.WRITE))],
+    )
     @limiter.limit("60/minute", key_func=api_key_rate_limit_key)
     async def retry_delivery(
         request: Request,

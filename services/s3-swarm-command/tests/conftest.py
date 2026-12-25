@@ -340,6 +340,17 @@ async def api_client(tmp_path: Path, bases_yaml: Path) -> AsyncGenerator[AsyncCl
             yield ac
 
 
+@pytest.fixture
+def role_headers():
+    def _make(role: str | None = None, api_key: str = "dev-key-change-me") -> dict[str, str]:
+        hdrs = {"X-API-Key": api_key}
+        if role is not None:
+            hdrs["X-Role"] = role
+        return hdrs
+
+    return _make
+
+
 async def backdate_timeout_override_at(
     mission_id: uuid.UUID,
     minutes_ago: float,

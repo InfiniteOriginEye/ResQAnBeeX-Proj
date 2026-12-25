@@ -112,3 +112,13 @@ Standalone zero-build dashboard served at `http://localhost:8000/shared/analytic
 - **Chart.js CDN + Fallback:** Uses `chart.js@4.4.0` from jsDelivr; automatically falls back to plain HTML tables if offline.
 - **Controls:** Time range selector (`1h | 24h | 7d | 30d`, persisted in `localStorage["analytics_time_range_v1"]`), manual refresh, **Refresh rollups** button (`POST /api/v1/admin/rollup/refresh` with `X-API-Key`), and 60s auto-refresh.
 - **Smoke test:** `node frontends/shared/scripts/analytics-smoke.mjs` (includes static zero-`innerHTML`, positive `textContent`, and zero-`eval(` checks).
+
+## Role-Aware Console Nav (`console-nav.js` / `.css`)
+
+Shared IIFE module (`window.ConsoleNav`) used by the 4 Phase 29 role-scoped consoles (`seoc-duty`, `pol-112`, `bc-swarm`, `bc-rescue`):
+
+- `getConfig()` — merges `window.CONSOLE_CONFIG`, defaults, and optional `?role=<ROLE>` URL override.
+- `apiFetch(url, options)` — wraps `fetch()` attaching `X-API-Key` and `X-Role` headers.
+- `loadWhoami()` / `init()` — calls `S1 GET /api/v1/auth/whoami`, caches the 13-module map, updates `[data-role-badge]` elements, and hides `[data-module]` nav links where the role lacks access (`data-level`, default `R`).
+- `canAccess(module, level)` / `canWrite(module)` — UI capability helpers.
+- Degrades gracefully with a warning banner if S1 is unreachable (shows all nav links).
