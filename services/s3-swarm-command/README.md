@@ -1,0 +1,133 @@
+# S3 Swarm Command (`services/s3-swarm-command`)
+
+Phase 6 microservice (port `8003`) consuming S6 `dispatch.ready` events, fetching incident coordinates from S1, reserving specific unit IDs with concurrency safety, computing deterministic waypoints & ETAs, and publishing flat `mission.assigned` or `mission.rejected` events.
+
+## Pipeline Position
+
+```text
+POST /api/v1/incidents
+        │
+        ▼
+  [ S1 Incident Intake ]        (port 8001 / 18001)  ◄── GET /api/v1/incidents/{id}
+        │  flat IncidentOut
+        ▼
+  [ S9 AI/ML Triage ]           (port 8009 / 18009)
+        │  flat TriageResult (triage.completed)
+        ▼
+  [ S6 Emergency Integration ]  (port 8006 / 18006)
+        │  flat DispatchReadyEvent (dispatch.ready)
+        ▼
+  [ S3 Swarm Command ]          (port 8003 / 18003)
+        • strict primary-subtype allocation (no spillover in Phase 6)
+        • partial unique index uq_reserved_unit (WHERE status = 'reserved')
+        • atomic Mission + DroneReservation + SwarmOutbox commit
+        ├──► Kafka/NATS: mission.assigned  (flat, key = incident_id)
+        └──► Kafka/NATS: mission.rejected  (flat, key = incident_id)
+```
+
+## Phase 6 Policy & Known Limitations
+
+- **Strict primary subtypes (no spillover):** Drones allocate from `S3_PRIMARY_DRONE_SUBTYPE` (`quadcopter`) and personnel allocate from `S3_PRIMARY_PERSONNEL_SUBTYPE` (`medic`). Equipment allocates 1 unit per listed subtype. If a subtype is missing or exhausted, the mission is rejected with `insufficient_fleet_capacity`. Secondary-subtype spillover is deferred to Phase 7.
+- **No reservation release lifecycle:** Phase 6 does not expose mission completion/abort transitions, so reservations remain `reserved` until manually released or Phase 7 adds lifecycle events.
+- **No S6 fleet sync:** S6's `resource_inventory` is not updated when S3 reserves units; races surface cleanly as `mission.rejected`.
+
+## Phase 7 Fleet Sync
+
+- Each assigned mission writes **2 outbox rows** in the same transaction: `mission.assigned` (`partition_key=incident_id`) and a full-snapshot `fleet.state` (`partition_key=base_id`).
+- Rejected missions write **1 outbox row** (`mission.rejected`) and emit no `fleet.state` event.
+- **Known limitations:** No reservation release path yet (Phase 8), single-replica `asyncio.Lock` assumption holds.
+
+## Phase 8–12 Mission Lifecycle
+
+- **Endpoints (require `X-API-Key` matching `S3_API_KEY`):**
+  - `POST /api/v1/missions/{mission_id}/in-progress` (`{"note": "..."}`, optional) — `assigned -> in_progress` (idempotent if already `in_progress`, sets `in_progress_at` and `last_touched_at`)
+  - `POST /api/v1/missions/{mission_id}/touch` (`{"note": "..."}`, optional) — heartbeat resetting `last_touched_at` from `assigned` **or** `in_progress` without changing status
+  - `POST /api/v1/missions/{mission_id}/complete` (`{"completion_reason": "..."}`) — `assigned | in_progress -> completed`
+  - `POST /api/v1/missions/{mission_id}/abort` (`{"abort_reason": "..."}`) — `assigned | in_progress -> aborted`
+- **State machine:**
+  - `assigned -> in_progress -> completed | aborted`
+  - `assigned -> completed | aborted` (direct skip still allowed)
+  - `in_progress --touch--> in_progress` and `assigned --touch--> assigned` (timeout clock reset)
+  - Repeating the same terminal/in_progress state returns `200` idempotently; cross-terminal or from `rejected` returns `409`.
+- **Events:** Publishes flat `mission.completed` / `mission.aborted` (`partition_key=incident_id`) and a fresh `fleet.state` (`partition_key=base_id`) when completing or aborting. Transitioning to `in_progress` and calling `/touch` keep reservations intact and emit no bus events.
+- **Health:** `GET /health` includes `missions_by_status` (all 5 statuses) and `missions_in_flight` (`assigned + in_progress`).
+
+### Heartbeat pattern
+
+Call `POST /api/v1/missions/{mission_id}/touch` periodically (for example every 30 minutes when `S3_MISSION_TIMEOUT_MINUTES=120`) during active operations to prevent auto-timeout:
+
+```powershell
+curl -X POST http://localhost:18003/api/v1/missions/<MISSION_ID>/in-progress `
+  -H "X-API-Key: dev-key-change-me" -H "Content-Type: application/json" -d "{}"
+
+curl -X POST http://localhost:18003/api/v1/missions/<MISSION_ID>/touch `
+  -H "X-API-Key: dev-key-change-me" -H "Content-Type: application/json" -d "{}"
+```
+
+## Fleet State Endpoint (Phase 11)
+
+- `GET /api/v1/fleet-state` — open read-only endpoint returning a flat snapshot (`{ "snapshot_at": "...", "bases": [{ "base_id": "...", "reserved_by_subtype": {...} }] }`) sorted by `base_id` ascending, with all configured subtypes (including zero counts). Consumed by S6 on startup bootstrap and periodic reconciliation.
+
+## Timeout sweeper
+
+Missions in `status='assigned'` older than `S3_MISSION_TIMEOUT_MINUTES` are auto-aborted by a background task. This releases fleet reservations and publishes `mission.aborted` + `fleet.state` events using the exact same `abort_mission()` path as manual aborts.
+
+### Configuration
+
+| Env Var | Default | Description |
+|---------|---------|-------------|
+| `S3_MISSION_TIMEOUT_MINUTES` | `120` | Age threshold (minutes, must be `> 0`) after which `assigned` missions are auto-aborted |
+| `S3_TIMEOUT_SWEEPER_ENABLED` | `true` | Set `false` to skip starting the sweeper task |
+| `S3_TIMEOUT_SWEEPER_POLL_SECONDS` | `60` | Interval between sweep cycles in seconds (must be `>= 1`) |
+| `S3_TIMEOUT_SWEEPER_BATCH_SIZE` | `50` | Maximum stuck missions aborted per cycle (must be `>= 1`) |
+| `S3_TIMEOUT_SWEEPER_DRY_RUN` | `false` | Log what would be aborted without modifying the database |
+
+### Behavior
+
+- Runs every `S3_TIMEOUT_SWEEPER_POLL_SECONDS` (default `60s`; a mission crossing the threshold may wait up to one extra poll interval before being swept)
+- Evaluates two timeout criteria (reusing global `S3_MISSION_TIMEOUT_MINUTES`):
+  - `assigned`: `max(assigned_at, last_touched_at) < now - timeout` → aborts with `abort_reason="auto_timeout_{N}m"`
+  - `in_progress`: `last_touched_at < now - timeout` → aborts with `abort_reason="auto_timeout_in_progress_{N}m"`
+- Merges both candidate lists sorted oldest-first by timeout base timestamp, aborting up to `S3_TIMEOUT_SWEEPER_BATCH_SIZE` per cycle
+- Reuses `abort_mission()` from `app/lifecycle.py` — each mission uses its own DB session/transaction so one failure does not roll back other missions
+
+### Dry-run mode
+
+Set `S3_TIMEOUT_SWEEPER_DRY_RUN=true` to log `s3.timeout_sweeper.dry_run_would_abort` entries without changing mission or reservation rows. Metrics still update and `/health` reports `timeout_sweeper.dry_run=true`.
+
+### Health
+
+`GET /health` includes `timeout_sweeper` and `uptime_seconds`:
+
+- `"running"`: last sweep completed within `2 * poll_seconds`
+- `"stale"`: last sweep is older than `2 * poll_seconds` (or still `starting` past grace period `2 * poll_seconds + 10s`) → overall `/health` status becomes `"degraded"`
+- `"starting"`: first sweep has not completed yet (within startup grace period)
+- `"disabled"`: `S3_TIMEOUT_SWEEPER_ENABLED=false`
+
+### Known limitations
+
+- No per-mission timeout override or "extend timeout" endpoint.
+- No `in_progress -> assigned` rollback.
+- No notification when timeout is imminent or auto-abort fires (visible via `GET /api/v1/missions?status=aborted`, metrics, or the dashed red mission line on the operational map).
+- `/touch` does not distinguish operator vs automated telemetry callers and does not persist a touch audit log (`note` is reserved for future use).
+- No abandonment detection if a mission is continuously touched forever.
+
+## Environment Variables (`S3_*`)
+
+See [.env.example](.env.example) for the full configuration reference.
+
+## Running Tests & Smoke Test
+
+```powershell
+# Run S3 test suite (reuses S1's dev venv, which has all Phase 6 dependencies)
+services\s1-incident-intake\.venv\Scripts\python.exe -m pytest services/s3-swarm-command/tests -v
+
+# Run Alembic migrations against PostgreSQL
+cd services\s3-swarm-command
+..\s1-incident-intake\.venv\Scripts\python.exe -m alembic upgrade head
+
+# Run end-to-end 4-hop Docker smoke test (requires Docker Desktop running)
+docker compose -f docker-compose.s1.yml up -d
+services\s1-incident-intake\.venv\Scripts\python.exe services/s3-swarm-command/scripts/smoke_test.py
+docker compose -f docker-compose.s1.yml down
+```

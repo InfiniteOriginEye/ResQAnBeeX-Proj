@@ -3,8 +3,11 @@
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SEOC Duty Officer (Intake & AI Triage) | ResQAnBeeX</title>
+  <meta name="s1-api-base" content="http://localhost:18001">
+  <meta name="s1-api-key" content="dev-key-change-me">
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="/shared/theme.css">
+  <link rel="stylesheet" href="/shared/s1-incident-widget.css">
 </head>
 <body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col text-sm">
 
@@ -17,6 +20,7 @@
       </div>
     </div>
     <div class="flex items-center space-x-3 text-xs">
+      <a href="/shared/map.html" target="_blank" rel="noopener noreferrer" class="bg-blue-700 hover:bg-blue-600 text-white font-semibold px-3 py-1 rounded-full transition">🗺️ Map View</a>
       <span id="clock" class="font-mono text-blue-200 bg-blue-950 px-2.5 py-1 rounded">--:--:-- UTC</span>
       <span class="bg-white text-blue-900 font-bold px-3 py-1 rounded-full">📥 SEOC-DUTY</span>
       <button onclick="ResQ.logout()" class="text-blue-200 hover:text-white underline font-semibold ml-2">⏻ Logout</button>
@@ -32,6 +36,8 @@
         <h2 class="text-xs font-bold uppercase tracking-wider text-blue-900 mb-3">⚡ COMMAND: M1 Spatial-Temporal Intake Clusters (112 CAD + DEOC + IMD)</h2>
         <div id="clusterList" class="space-y-2.5 text-xs">Loading clusters…</div>
       </div>
+
+      <section id="s1-widget" aria-label="S1 Incident Intake"></section>
 
       <div class="bg-white border-2 border-blue-300 rounded-xl p-4 shadow-sm">
         <h2 class="text-xs font-bold uppercase tracking-wider text-blue-900 mb-3">⚡ COMMAND: M2 Deterministic AI Triage &amp; Demand Generator (XGB-M2-v1.4)</h2>
@@ -60,6 +66,7 @@
   </main>
 
   <script src="/shared/resq-sdk.js"></script>
+  <script src="/shared/s1-incident-widget.js"></script>
   <script>
     window.RESQ_DEFAULT_ROLE = "SEOC-DUTY";
 

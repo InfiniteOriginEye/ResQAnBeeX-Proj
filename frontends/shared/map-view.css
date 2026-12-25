@@ -1,0 +1,272 @@
+/* ResQAnBeeX Operational Map View — Light Theme Overlay Styles */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  width: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+#map {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #e2e8f0;
+  z-index: 1;
+}
+
+.rq-leaflet-fallback {
+  max-width: 520px;
+  margin: 120px auto;
+  padding: 20px 24px;
+  background: #ffffff;
+  border: 2px solid #dc2626;
+  border-radius: 10px;
+  color: #991b1b;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+
+/* Top-left layer toggle & legend panel */
+.rq-layer-panel {
+  position: fixed;
+  top: 14px;
+  left: 56px;
+  z-index: 1000;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 10px 14px;
+  min-width: 170px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+  font-size: 13px;
+}
+
+.rq-panel-title {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #334155;
+  margin-bottom: 6px;
+}
+
+.rq-layer-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  cursor: pointer;
+  color: #0f172a;
+  font-weight: 500;
+}
+
+.rq-layer-toggle input[type="checkbox"] {
+  accent-color: #2563eb;
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+/* Top-right health banner */
+.rq-health-banner {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 1000;
+  border-radius: 10px;
+  padding: 10px 14px;
+  min-width: 240px;
+  font-size: 12px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+  border: 1px solid #cbd5e1;
+  background: rgba(255, 255, 255, 0.96);
+}
+
+.rq-banner-ok {
+  border-color: #22c55e;
+  background: rgba(240, 253, 244, 0.96);
+}
+
+.rq-banner-warn {
+  border-color: #eab308;
+  background: rgba(254, 252, 232, 0.96);
+}
+
+.rq-health-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+.rq-ws-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  display: inline-block;
+}
+
+.rq-dot-live {
+  background: #16a34a;
+}
+
+.rq-dot-warn {
+  background: #ca8a04;
+}
+
+.rq-dot-off {
+  background: #64748b;
+}
+
+.rq-health-services {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.rq-svc-pill {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.rq-svc-ok {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.rq-svc-bad {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.rq-health-warn-msg {
+  margin-top: 6px;
+  color: #854d0e;
+  font-weight: 600;
+}
+
+.rq-health-time {
+  margin-top: 5px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+/* Bottom-left legend */
+.rq-legend {
+  position: fixed;
+  bottom: 24px;
+  left: 14px;
+  z-index: 1000;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 11px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+}
+
+.rq-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 3px;
+  color: #334155;
+}
+
+.rq-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 9999px;
+  display: inline-block;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.2);
+}
+
+.rq-line-swatch {
+  width: 20px;
+  height: 0;
+  display: inline-block;
+  border-top: 3px solid #334155;
+}
+
+.rq-line-dotted {
+  border-top: 3px dotted #22c55e;
+}
+
+.rq-line-dashed {
+  border-top: 3px dashed #ef4444;
+}
+
+/* Blocked dispatch X marker */
+.rq-blocked-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid #dc2626;
+  color: #dc2626;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+/* Popups */
+.rq-map-popup {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #0f172a;
+  max-width: 290px;
+}
+
+.rq-popup-title {
+  margin: 0 0 6px 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 4px;
+}
+
+.rq-popup-section {
+  margin-top: 8px;
+  margin-bottom: 3px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #1e40af;
+}
+
+.rq-popup-row {
+  margin-bottom: 2px;
+  word-break: break-word;
+}
+
+.rq-popup-label {
+  font-weight: 700;
+  color: #475569;
+}
+
+.rq-popup-list {
+  margin: 4px 0 0 0;
+  padding-left: 16px;
+}
+
+.rq-popup-list li {
+  margin-bottom: 2px;
+}

@@ -1,0 +1,286 @@
+# Dedicated isolated compose stack for S1 Incident Intake & Triage.
+# Uses s1-net bridge and non-colliding host ports (15432, 19092, 14222, 18222, 18001)
+# so it can run alongside infrastructure/docker/docker-compose.dev.yml without conflict.
+services:
+  s1-postgres:
+    image: postgres:16-alpine
+    container_name: resqanbeex-s1-postgres
+    environment:
+      POSTGRES_USER: resqanbeex
+      POSTGRES_PASSWORD: devpassword
+      POSTGRES_DB: s1_incidents
+    ports:
+      - "15432:5432"
+    volumes:
+      - s1-pgdata:/var/lib/postgresql/data
+    networks:
+      - s1-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U resqanbeex -d s1_incidents"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  s1-nats:
+    image: nats:2.10-alpine
+    container_name: resqanbeex-s1-nats
+    command: ["-js", "-m", "8222"]
+    ports:
+      - "14222:4222"
+      - "18222:8222"
+    networks:
+      - s1-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8222/healthz || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  s1-kafka:
+    image: bitnami/kafka:3.9
+    container_name: resqanbeex-s1-kafka
+    environment:
+      KAFKA_CFG_NODE_ID: "0"
+      KAFKA_CFG_PROCESS_ROLES: "controller,broker"
+      KAFKA_CFG_LISTENERS: "PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:19092"
+      KAFKA_CFG_ADVERTISED_LISTENERS: "PLAINTEXT://s1-kafka:9092,EXTERNAL://localhost:19092"
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT"
+      KAFKA_CFG_CONTROLLER_QUORUM_VOTERS: "0@s1-kafka:9093"
+      KAFKA_CFG_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE: "true"
+      ALLOW_PLAINTEXT_LISTENER: "yes"
+    ports:
+      - "19092:19092"
+    volumes:
+      - s1-kafkadata:/bitnami/kafka
+    networks:
+      - s1-net
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics.sh --bootstrap-server localhost:9092 --list || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  s1-incident-intake:
+    build:
+      context: ./services/s1-incident-intake
+      dockerfile: Dockerfile
+    container_name: resqanbeex-s1-intake
+    environment:
+      S1_DATABASE_URL: "postgresql+asyncpg://resqanbeex:devpassword@s1-postgres:5432/s1_incidents"
+      S1_API_KEY: "${S1_API_KEY:-dev-key-change-me}"
+      S1_ERSS_WEBHOOK_SECRET: "${S1_ERSS_WEBHOOK_SECRET:-dev-secret-change-me}"
+      EVENT_BUS_MODE: "both"
+      NATS_URL: "nats://s1-nats:4222"
+      NATS_SUBJECT_INCIDENT_CREATED: "incident.created"
+      KAFKA_BOOTSTRAP_SERVERS: "s1-kafka:9092"
+      KAFKA_TOPIC_INCIDENTS_CREATED: "incidents.created"
+    ports:
+      - "18001:8001"
+    depends_on:
+      s1-postgres:
+        condition: service_healthy
+      s1-nats:
+        condition: service_healthy
+      s1-kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - s1-net
+
+  s9-postgres:
+    image: postgres:16-alpine
+    container_name: resqanbeex-s9-postgres
+    environment:
+      POSTGRES_USER: resq
+      POSTGRES_PASSWORD: resq
+      POSTGRES_DB: s9
+    ports:
+      - "15433:5432"
+    volumes:
+      - s9_pg:/var/lib/postgresql/data
+    networks:
+      - s1-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U resq -d s9"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  s9-ai-triage:
+    build:
+      context: ./services/s9-ai-triage
+      dockerfile: Dockerfile
+    container_name: resqanbeex-s9-triage
+    environment:
+      S9_DATABASE_URL: "postgresql+asyncpg://resq:resq@s9-postgres:5432/s9"
+      S9_EVENT_BUS_MODE: "both"
+      S9_KAFKA_BOOTSTRAP: "s1-kafka:9092"
+      S9_KAFKA_CONSUME_TOPIC: "incidents.created"
+      S9_KAFKA_PUBLISH_TOPIC: "triage.completed"
+      S9_KAFKA_CONSUMER_GROUP: "s9-ai-triage"
+      S9_NATS_URL: "nats://s1-nats:4222"
+      S9_NATS_CONSUME_SUBJECT: "incident.created"
+      S9_NATS_PUBLISH_SUBJECT: "triage.completed"
+      S9_CORS_ORIGINS: "http://localhost:8000,http://localhost:18001,http://localhost:18009"
+      S9_API_PORT: "8009"
+    ports:
+      - "18009:8009"
+    depends_on:
+      s9-postgres:
+        condition: service_healthy
+      s1-kafka:
+        condition: service_healthy
+      s1-nats:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8009/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - s1-net
+
+  s6-postgres:
+    image: postgres:16-alpine
+    container_name: resqanbeex-s6-postgres
+    environment:
+      POSTGRES_USER: resq
+      POSTGRES_PASSWORD: resq
+      POSTGRES_DB: s6
+    ports:
+      - "15434:5432"
+    volumes:
+      - s6_pg:/var/lib/postgresql/data
+    networks:
+      - s1-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U resq -d s6"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  s6-emergency-integration:
+    build:
+      context: ./services/s6-emergency-integration
+      dockerfile: Dockerfile
+    container_name: resqanbeex-s6-integration
+    environment:
+      S6_DATABASE_URL: "postgresql+asyncpg://resq:resq@s6-postgres:5432/s6"
+      S6_EVENT_BUS_MODE: "both"
+      S6_KAFKA_BOOTSTRAP_SERVERS: "s1-kafka:9092"
+      S6_KAFKA_CONSUME_TOPIC: "triage.completed"
+      S6_KAFKA_PUBLISH_TOPIC_READY: "dispatch.ready"
+      S6_KAFKA_PUBLISH_TOPIC_BLOCKED: "dispatch.blocked"
+      S6_KAFKA_CONSUMER_GROUP: "s6-emergency-integration"
+      S6_NATS_URL: "nats://s1-nats:4222"
+      S6_NATS_CONSUME_SUBJECT: "triage.completed"
+      S6_NATS_PUBLISH_SUBJECT_READY: "dispatch.ready"
+      S6_NATS_PUBLISH_SUBJECT_BLOCKED: "dispatch.blocked"
+      S6_S1_BASE_URL: "http://s1-incident-intake:8001"
+      S6_S3_BASE_URL: "http://s3-swarm-command:8003"
+      S6_FLEET_SYNC_ENABLED: "true"
+      # Shortened from default 300s for faster smoke test reconciliation checks
+      S6_FLEET_SYNC_INTERVAL_SECONDS: "10"
+      S6_CORS_ORIGINS: "http://localhost:8000,http://localhost:18001,http://localhost:18006"
+      S6_API_PORT: "8006"
+    ports:
+      - "18006:8006"
+    depends_on:
+      s6-postgres:
+        condition: service_healthy
+      s1-kafka:
+        condition: service_healthy
+      s1-nats:
+        condition: service_healthy
+      s1-incident-intake:
+        condition: service_healthy
+      s3-swarm-command:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8006/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - s1-net
+
+  s3-postgres:
+    image: postgres:16-alpine
+    container_name: resqanbeex-s3-postgres
+    environment:
+      POSTGRES_USER: resq
+      POSTGRES_PASSWORD: resq
+      POSTGRES_DB: s3
+    ports:
+      - "15435:5432"
+    volumes:
+      - s3_pg:/var/lib/postgresql/data
+    networks:
+      - s1-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U resq -d s3"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  s3-swarm-command:
+    build:
+      context: ./services/s3-swarm-command
+      dockerfile: Dockerfile
+    container_name: resqanbeex-s3-swarm
+    environment:
+      S3_DATABASE_URL: "postgresql+asyncpg://resq:resq@s3-postgres:5432/s3"
+      S3_API_KEY: "${S3_API_KEY:-dev-key-change-me}"
+      S3_EVENT_BUS_MODE: "both"
+      S3_KAFKA_BOOTSTRAP_SERVERS: "s1-kafka:9092"
+      S3_KAFKA_CONSUME_TOPIC: "dispatch.ready"
+      S3_KAFKA_PUBLISH_TOPIC_ASSIGNED: "mission.assigned"
+      S3_KAFKA_PUBLISH_TOPIC_REJECTED: "mission.rejected"
+      S3_KAFKA_CONSUMER_GROUP: "s3-swarm-command"
+      S3_NATS_URL: "nats://s1-nats:4222"
+      S3_NATS_CONSUME_SUBJECT: "dispatch.ready"
+      S3_NATS_PUBLISH_SUBJECT_ASSIGNED: "mission.assigned"
+      S3_NATS_PUBLISH_SUBJECT_REJECTED: "mission.rejected"
+      S3_S1_BASE_URL: "http://s1-incident-intake:8001"
+      S3_PRIMARY_DRONE_SUBTYPE: "quadcopter"
+      S3_PRIMARY_PERSONNEL_SUBTYPE: "medic"
+      S3_MISSION_TIMEOUT_MINUTES: "120"
+      S3_TIMEOUT_SWEEPER_ENABLED: "true"
+      # Shortened from default 60s so E2E auto-timeout smoke tests complete quickly
+      S3_TIMEOUT_SWEEPER_POLL_SECONDS: "10"
+      S3_CORS_ORIGINS: "http://localhost:8000,http://localhost:18001,http://localhost:18003"
+      S3_API_PORT: "8003"
+    ports:
+      - "18003:8003"
+    depends_on:
+      s3-postgres:
+        condition: service_healthy
+      s1-kafka:
+        condition: service_healthy
+      s1-nats:
+        condition: service_healthy
+      s1-incident-intake:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - s1-net
+
+networks:
+  s1-net:
+    driver: bridge
+
+volumes:
+  s1-pgdata:
+  s1-kafkadata:
+  s9_pg:
+  s6_pg:
+  s3_pg:

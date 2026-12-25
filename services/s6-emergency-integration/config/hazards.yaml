@@ -1,0 +1,21 @@
+# Seeded active hazards for S6 Emergency Data Integration.
+hazards:
+  - id: "hz-fire-mumbai-01"
+    type: fire
+    latitude: 19.0760
+    longitude: 72.8777
+    radius_km: 5
+    severity: high
+    started_at: "2024-12-20T10:00:00Z"
+    expected_end_at: "2024-12-20T22:00:00Z"
+    description: "Industrial fire in Bhiwandi"
+
+  - id: "hz-weather-delhi-01"
+    type: weather
+    latitude: 28.6139
+    longitude: 77.2090
+    radius_km: 20
+    severity: low
+    started_at: "2024-12-20T08:00:00Z"
+    expected_end_at: "2024-12-21T08:00:00Z"
+    description: "Fog advisory"

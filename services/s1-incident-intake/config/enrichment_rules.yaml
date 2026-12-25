@@ -1,0 +1,25 @@
+# Severity floor rules for deterministic S1 enrichment (fail-fast validated at startup).
+# Allowed severity values: low | medium | high | critical
+# An incoming incident's severity is never downgraded; only raised to its type's floor.
+version: "1.0"
+default_floor: "low"
+severity_floors:
+  flood: "high"
+  flash_flood: "high"
+  riverine_flood: "high"
+  urban_flood: "high"
+  landslide: "high"
+  glof: "high"
+  earthquake: "high"
+  cyclone: "high"
+  tsunami: "critical"
+  dam_breach: "critical"
+  building_collapse: "critical"
+  gas_leak: "critical"
+  industrial_gas_leak: "critical"
+  fire: "medium"
+  rail_accident: "high"
+  transport_mass_casualty: "critical"
+  medical_emergency: "medium"
+  missing_person: "medium"
+  sos: "high"

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResQAnBeeX — Operational Pipeline Map</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  />
+  <link rel="stylesheet" href="./map-view.css" />
+</head>
+<body>
+  <div id="map" role="application" aria-label="ResQAnBeeX Operational Pipeline Map"></div>
+
+  <aside id="layerPanel" class="rq-layer-panel" aria-label="Map layer controls"></aside>
+
+  <aside
+    id="healthBanner"
+    class="rq-health-banner"
+    role="status"
+    aria-live="polite"
+  ></aside>
+
+  <aside class="rq-legend" aria-label="Map legend">
+    <div class="rq-panel-title">Legend</div>
+    <div class="rq-legend-row"><span class="rq-swatch" style="background:#3b82f6"></span>Base (fleet)</div>
+    <div class="rq-legend-row"><span class="rq-swatch" style="background:#22c55e"></span>Low</div>
+    <div class="rq-legend-row"><span class="rq-swatch" style="background:#eab308"></span>Medium</div>
+    <div class="rq-legend-row"><span class="rq-swatch" style="background:#f97316"></span>High</div>
+    <div class="rq-legend-row"><span class="rq-swatch" style="background:#ef4444"></span>Critical</div>
+    <div class="rq-legend-row"><span class="rq-line-swatch"></span>Mission Assigned</div>
+    <div class="rq-legend-row"><span class="rq-line-swatch rq-line-dotted"></span>Mission Completed</div>
+    <div class="rq-legend-row"><span class="rq-line-swatch rq-line-dashed"></span>Mission Aborted</div>
+    <div class="rq-legend-row"><strong style="color:#dc2626">&#x2715;</strong> Dispatch Blocked</div>
+  </aside>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!--
+    Optional config override: copy map-config.example.js to map-config.js alongside
+    this file to override service URLs, tile server, or refresh interval.
+    A 404 when map-config.js is absent is harmless; defaults in map-view.js apply.
+  -->
+  <script src="./map-config.js"></script>
+  <script src="./map-view.js"></script>
+</body>
+</html>

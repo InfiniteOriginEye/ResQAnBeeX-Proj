@@ -1,0 +1,70 @@
+# Fleet bases and capacities mirroring services/s6-emergency-integration/config/resources.yaml
+# verbatim (2 bases: 14 drones, 35 personnel, 172 equipment per base = 442 total units).
+bases:
+  - id: "base-delhi-01"
+    name: "Delhi Central Emergency Base"
+    latitude: 28.6139
+    longitude: 77.2090
+    fleet:
+      drone:
+        quadcopter: 10
+        heavy_lift: 4
+      personnel:
+        medic: 20
+        rescue_worker: 10
+        hazmat: 5
+      equipment:
+        barrier_kit: 8
+        boat: 8
+        breathing_apparatus: 8
+        chainsaw: 8
+        comms_unit: 8
+        decon_unit: 8
+        defibrillator: 8
+        fire_tender: 8
+        gas_detector: 8
+        generator: 8
+        hazmat_suit: 8
+        heavy_rescue: 8
+        hydraulic_cutter: 8
+        life_jacket: 8
+        lighting_rig: 8
+        medical_kit: 20
+        siren_unit: 8
+        thermal_camera: 8
+        triage_tent: 8
+        water_pump: 8
+
+  - id: "base-mumbai-01"
+    name: "Mumbai Central Emergency Base"
+    latitude: 19.0760
+    longitude: 72.8777
+    fleet:
+      drone:
+        quadcopter: 10
+        heavy_lift: 4
+      personnel:
+        medic: 20
+        rescue_worker: 10
+        hazmat: 5
+      equipment:
+        barrier_kit: 8
+        boat: 8
+        breathing_apparatus: 8
+        chainsaw: 8
+        comms_unit: 8
+        decon_unit: 8
+        defibrillator: 8
+        fire_tender: 8
+        gas_detector: 8
+        generator: 8
+        hazmat_suit: 8
+        heavy_rescue: 8
+        hydraulic_cutter: 8
+        life_jacket: 8
+        lighting_rig: 8
+        medical_kit: 20
+        siren_unit: 8
+        thermal_camera: 8
+        triage_tent: 8
+        water_pump: 8

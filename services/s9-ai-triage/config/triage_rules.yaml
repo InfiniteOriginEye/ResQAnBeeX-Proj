@@ -1,0 +1,271 @@
+# Deterministic rule table for S9 AI/ML Triage (fail-fast validated at startup).
+# Covers all 19 incident_type keys defined in S1's config/enrichment_rules.yaml
+# plus an explicit "other" fallback.
+version: "1.0"
+
+defaults:
+  triage_level: MEDIUM
+  response_tier: district
+  priority_base: 50
+  estimated_response_minutes: 30
+  drones_min: 1
+  drones_max: 2
+  personnel_min: 2
+  personnel_max: 5
+  equipment: []
+
+rules:
+  # Standard flood response: district tier, boat + pump support
+  flood:
+    triage_level: HIGH
+    response_tier: district
+    priority_base: 70
+    estimated_response_minutes: 30
+    drones_min: 2
+    drones_max: 4
+    personnel_min: 5
+    personnel_max: 10
+    equipment: [water_pump, boat, medical_kit]
+
+  # Rapid-onset flash flood: shorter response window, extra recon drones
+  flash_flood:
+    triage_level: HIGH
+    response_tier: district
+    priority_base: 78
+    estimated_response_minutes: 20
+    drones_min: 2
+    drones_max: 6
+    personnel_min: 6
+    personnel_max: 14
+    equipment: [boat, life_jacket, thermal_camera, medical_kit]
+
+  # Wide-area riverine flood: sustained boat and dewatering ops
+  riverine_flood:
+    triage_level: HIGH
+    response_tier: district
+    priority_base: 72
+    estimated_response_minutes: 35
+    drones_min: 2
+    drones_max: 4
+    personnel_min: 6
+    personnel_max: 12
+    equipment: [boat, water_pump, comms_unit, medical_kit]
+
+  # Urban flooding: dewatering, traffic cordon, power isolation
+  urban_flood:
+    triage_level: HIGH
+    response_tier: local
+    priority_base: 68
+    estimated_response_minutes: 25
+    drones_min: 1
+    drones_max: 3
+    personnel_min: 4
+    personnel_max: 8
+    equipment: [water_pump, barrier_kit, medical_kit]
+
+  # Slope failure / mudslide: USAR and canine/thermal search
+  landslide:
+    triage_level: HIGH
+    response_tier: state
+    priority_base: 80
+    estimated_response_minutes: 40
+    drones_min: 3
+    drones_max: 6
+    personnel_min: 10
+    personnel_max: 24
+    equipment: [heavy_rescue, thermal_camera, medical_kit, comms_unit]
+
+  # Glacial Lake Outburst Flood: rapid valley evacuation + state coordination
+  glof:
+    triage_level: CRITICAL
+    response_tier: state
+    priority_base: 88
+    estimated_response_minutes: 30
+    drones_min: 4
+    drones_max: 8
+    personnel_min: 12
+    personnel_max: 30
+    equipment: [boat, siren_unit, comms_unit, medical_kit]
+
+  # Structural earthquake: heavy USAR + state-tier mobilization
+  earthquake:
+    triage_level: CRITICAL
+    response_tier: state
+    priority_base: 90
+    estimated_response_minutes: 60
+    drones_min: 4
+    drones_max: 8
+    personnel_min: 20
+    personnel_max: 50
+    equipment: [heavy_rescue, medical_kit, comms_unit]
+
+  # Severe cyclone: coastal/regional multi-agency deployment
+  cyclone:
+    triage_level: HIGH
+    response_tier: state
+    priority_base: 82
+    estimated_response_minutes: 45
+    drones_min: 3
+    drones_max: 6
+    personnel_min: 12
+    personnel_max: 30
+    equipment: [chainsaw, generator, comms_unit, medical_kit]
+
+  # Tsunami warning/impact: national-tier coastal evacuation
+  tsunami:
+    triage_level: CRITICAL
+    response_tier: national
+    priority_base: 95
+    estimated_response_minutes: 20
+    drones_min: 6
+    drones_max: 12
+    personnel_min: 30
+    personnel_max: 60
+    equipment: [boat, siren_unit, comms_unit, medical_kit]
+
+  # Dam breach: catastrophic downstream flooding, national tier
+  dam_breach:
+    triage_level: CRITICAL
+    response_tier: national
+    priority_base: 94
+    estimated_response_minutes: 25
+    drones_min: 4
+    drones_max: 10
+    personnel_min: 24
+    personnel_max: 56
+    equipment: [boat, heavy_rescue, siren_unit, comms_unit]
+
+  # Building collapse: confined-space USAR + medical triage
+  building_collapse:
+    triage_level: CRITICAL
+    response_tier: state
+    priority_base: 88
+    estimated_response_minutes: 25
+    drones_min: 2
+    drones_max: 6
+    personnel_min: 16
+    personnel_max: 36
+    equipment: [heavy_rescue, thermal_camera, medical_kit, lighting_rig]
+
+  # Gas leak: hazmat detection + perimeter evacuation
+  gas_leak:
+    triage_level: CRITICAL
+    response_tier: district
+    priority_base: 86
+    estimated_response_minutes: 15
+    drones_min: 1
+    drones_max: 3
+    personnel_min: 8
+    personnel_max: 16
+    equipment: [hazmat_suit, gas_detector, breathing_apparatus, barrier_kit]
+
+  # Industrial gas leak: large-plume hazmat, state tier
+  industrial_gas_leak:
+    triage_level: CRITICAL
+    response_tier: state
+    priority_base: 92
+    estimated_response_minutes: 20
+    drones_min: 2
+    drones_max: 6
+    personnel_min: 14
+    personnel_max: 32
+    equipment: [hazmat_suit, gas_detector, decon_unit, breathing_apparatus]
+
+  # Fire: rapid local fire suppression + EMT
+  fire:
+    triage_level: MEDIUM
+    response_tier: local
+    priority_base: 60
+    estimated_response_minutes: 15
+    drones_min: 1
+    drones_max: 3
+    personnel_min: 6
+    personnel_max: 14
+    equipment: [fire_tender, breathing_apparatus, thermal_camera, medical_kit]
+
+  # Rail accident: extrication + multi-patient ambulance staging
+  rail_accident:
+    triage_level: HIGH
+    response_tier: state
+    priority_base: 84
+    estimated_response_minutes: 30
+    drones_min: 2
+    drones_max: 6
+    personnel_min: 14
+    personnel_max: 30
+    equipment: [hydraulic_cutter, heavy_rescue, medical_kit, lighting_rig]
+
+  # Transport mass casualty: national/state trauma coordination
+  transport_mass_casualty:
+    triage_level: CRITICAL
+    response_tier: state
+    priority_base: 91
+    estimated_response_minutes: 20
+    drones_min: 2
+    drones_max: 6
+    personnel_min: 18
+    personnel_max: 40
+    equipment: [hydraulic_cutter, triage_tent, medical_kit, comms_unit]
+
+  # Medical emergency: local ALS ambulance dispatch
+  medical_emergency:
+    triage_level: MEDIUM
+    response_tier: local
+    priority_base: 58
+    estimated_response_minutes: 12
+    drones_min: 0
+    drones_max: 2
+    personnel_min: 2
+    personnel_max: 4
+    equipment: [medical_kit, defibrillator]
+
+  # Missing person: SAR drone sweep + ground patrol
+  missing_person:
+    triage_level: MEDIUM
+    response_tier: local
+    priority_base: 52
+    estimated_response_minutes: 30
+    drones_min: 2
+    drones_max: 4
+    personnel_min: 4
+    personnel_max: 10
+    equipment: [thermal_camera, comms_unit, medical_kit]
+
+  # Direct SOS alert: high-priority rapid verification + dispatch
+  sos:
+    triage_level: HIGH
+    response_tier: local
+    priority_base: 75
+    estimated_response_minutes: 15
+    drones_min: 1
+    drones_max: 3
+    personnel_min: 4
+    personnel_max: 8
+    equipment: [medical_kit, comms_unit]
+
+  # Fallback rule for unknown or future incident_type values
+  other:
+    triage_level: MEDIUM
+    response_tier: district
+    priority_base: 50
+    estimated_response_minutes: 30
+    drones_min: 1
+    drones_max: 2
+    personnel_min: 2
+    personnel_max: 5
+    equipment: []
+
+modifiers:
+  # Added to rule priority_base based on incoming S1 severity
+  severity_floor:
+    low: 0
+    medium: 0
+    high: 10
+    critical: 25
+  # Added when S1 flagged incident.is_recent == true
+  recent_boost: 10
+  # Evaluated in ascending order; highest matching threshold applies
+  affected_people_thresholds:
+    - { min: 100, boost: 15, triage_level_bump: true }
+    - { min: 500, boost: 30, triage_level_bump: true }
+    - { min: 1000, boost: 45, triage_level_bump: true }
