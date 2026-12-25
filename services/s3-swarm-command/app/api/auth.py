@@ -1,0 +1,18 @@
+"""Static X-API-Key authentication dependency for mutating S3 lifecycle endpoints."""
+
+import hmac
+from typing import Annotated
+
+from fastapi import Header, HTTPException, Request, status
+
+
+def verify_api_key(
+    request: Request,
+    x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None,
+) -> None:
+    settings = request.app.state.settings
+    if not x_api_key or not hmac.compare_digest(x_api_key, settings.api_key):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing API key",
+        )

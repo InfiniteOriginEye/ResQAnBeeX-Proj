@@ -1,0 +1,141 @@
+"""Triage engine orchestrating deterministic YAML rules and optional ML hook."""
+
+import uuid
+from datetime import UTC, datetime
+from typing import Any
+
+from app.triage.ml_stub import MLTriageHook
+from app.triage.rules import LEVEL_ORDER, LEVEL_RANK, TriageRules
+
+TIER_ASSET_SUGGESTIONS: dict[str, tuple[str, ...]] = {
+    "local": ("local_response_team",),
+    "district": ("district_eoc_unit",),
+    "state": ("sdma_task_force", "state_relief_column"),
+    "national": ("ndrf_battalion", "national_air_support"),
+}
+
+
+def _bump_level(level: str, steps: int = 1) -> str:
+    idx = LEVEL_RANK.get(level.upper(), 1)
+    return LEVEL_ORDER[min(len(LEVEL_ORDER) - 1, idx + steps)]
+
+
+def _max_level(level_a: str, level_b: str) -> str:
+    return (
+        level_a
+        if LEVEL_RANK.get(level_a.upper(), 0) >= LEVEL_RANK.get(level_b.upper(), 0)
+        else level_b
+    )
+
+
+def _clamp_score(score: int) -> int:
+    return max(0, min(100, int(score)))
+
+
+class TriageEngine:
+    """Combines deterministic rule evaluation with raise-only ML hook output."""
+
+    def __init__(self, rules: TriageRules, ml_hook: MLTriageHook | None = None) -> None:
+        self.rules = rules
+        self.ml_hook = ml_hook or MLTriageHook()
+
+    async def run(self, incident: dict[str, Any]) -> dict[str, Any]:
+        incident_type = str(incident.get("incident_type", "other"))
+        incoming_severity = str(incident.get("severity", "low")).strip().lower()
+        is_recent = bool(incident.get("is_recent", False))
+        metadata = incident.get("metadata_json") or {}
+        raw_affected = (
+            metadata.get("affected_people_estimate", 0) if isinstance(metadata, dict) else 0
+        )
+        try:
+            affected_people = max(0, int(raw_affected or 0))
+        except (TypeError, ValueError):
+            affected_people = 0
+
+        rule_key, rule = self.rules.match(incident_type)
+
+        # Modifiers: severity floor + recency boost + highest matching affected threshold
+        score = rule.priority_base
+        score += self.rules.modifiers.severity_floor.get(incoming_severity, 0)
+        if is_recent:
+            score += self.rules.modifiers.recent_boost
+
+        bumped_by_affected = False
+        best_threshold = None
+        for threshold in self.rules.modifiers.affected_people_thresholds:
+            if affected_people >= threshold.min_people:
+                best_threshold = threshold
+        if best_threshold is not None:
+            score += best_threshold.boost
+            bumped_by_affected = best_threshold.triage_level_bump
+
+        priority_score = _clamp_score(score)
+
+        # Triage level: max(rule, incoming severity), bumped if affected threshold matched
+        triage_level = _max_level(rule.triage_level, incoming_severity.upper())
+        if bumped_by_affected:
+            triage_level = _bump_level(triage_level, steps=1)
+
+        # Midpoint counts unless bumped by affected people threshold (then max)
+        if bumped_by_affected:
+            drones = rule.drones_max
+            personnel = rule.personnel_max
+        else:
+            drones = (rule.drones_min + rule.drones_max) // 2
+            personnel = (rule.personnel_min + rule.personnel_max) // 2
+
+        equipment = list(rule.equipment)
+        response_tier = rule.response_tier
+        estimated_response_minutes = rule.estimated_response_minutes
+        suggested_assets = list(equipment) + list(TIER_ASSET_SUGGESTIONS.get(response_tier, ()))
+        triage_method = "rules"
+
+        # Optional ML hook (Phase 4 returns None; ML may only raise level/score)
+        ml_override = await self.ml_hook.classify(incident)
+        if isinstance(ml_override, dict) and ml_override:
+            triage_method = str(ml_override.get("triage_method") or "hybrid")
+            if triage_method not in {"ml", "hybrid"}:
+                triage_method = "hybrid"
+
+            if "priority_score" in ml_override and ml_override["priority_score"] is not None:
+                ml_score = _clamp_score(int(ml_override["priority_score"]))
+                priority_score = max(priority_score, ml_score)
+
+            if "triage_level" in ml_override and ml_override["triage_level"]:
+                ml_level = str(ml_override["triage_level"]).strip().upper()
+                if ml_level in LEVEL_RANK:
+                    triage_level = _max_level(triage_level, ml_level)
+
+            if "response_tier" in ml_override and ml_override["response_tier"]:
+                response_tier = str(ml_override["response_tier"]).strip().lower()
+                suggested_assets = list(equipment) + list(
+                    TIER_ASSET_SUGGESTIONS.get(response_tier, ())
+                )
+
+            if (
+                "estimated_response_minutes" in ml_override
+                and ml_override["estimated_response_minutes"] is not None
+            ):
+                estimated_response_minutes = max(1, int(ml_override["estimated_response_minutes"]))
+
+        incident_id = incident["id"]
+        if isinstance(incident_id, str):
+            incident_id = uuid.UUID(incident_id)
+
+        return {
+            "id": uuid.uuid4(),
+            "incident_id": incident_id,
+            "triage_level": triage_level,
+            "response_tier": response_tier,
+            "priority_score": priority_score,
+            "estimated_response_minutes": estimated_response_minutes,
+            "resource_requirements": {
+                "drones": drones,
+                "personnel": personnel,
+                "equipment": equipment,
+            },
+            "suggested_assets": suggested_assets,
+            "triage_method": triage_method,
+            "rule_matched": rule_key,
+            "triaged_at": datetime.now(UTC),
+        }
