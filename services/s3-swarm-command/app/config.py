@@ -61,6 +61,9 @@ class Settings(BaseSettings):
     kafka_publish_topic_mission_aborted: str = Field(
         default="mission.aborted", alias="S3_KAFKA_PUBLISH_TOPIC_MISSION_ABORTED"
     )
+    kafka_publish_topic_mission_started: str = Field(
+        default="mission.started", alias="S3_KAFKA_PUBLISH_TOPIC_MISSION_STARTED"
+    )
     kafka_consumer_group: str = Field(default="s3-swarm-command", alias="S3_KAFKA_CONSUMER_GROUP")
     kafka_dlq_topic: str = Field(default="dispatch.dlq", alias="S3_KAFKA_DLQ_TOPIC")
 
@@ -80,6 +83,9 @@ class Settings(BaseSettings):
     )
     nats_publish_subject_mission_aborted: str = Field(
         default="mission.aborted", alias="S3_NATS_PUBLISH_SUBJECT_MISSION_ABORTED"
+    )
+    nats_publish_subject_mission_started: str = Field(
+        default="mission.started", alias="S3_NATS_PUBLISH_SUBJECT_MISSION_STARTED"
     )
     nats_dlq_subject: str = Field(default="dispatch.dlq", alias="S3_NATS_DLQ_SUBJECT")
 
@@ -147,6 +153,12 @@ class Settings(BaseSettings):
         default=False,
         alias="S3_TIMEOUT_SWEEPER_DRY_RUN",
     )
+    max_extend_minutes: int = Field(
+        default=1440,
+        gt=0,
+        alias="S3_MAX_EXTEND_MINUTES",
+    )
+    dlq_bulk_max: int = Field(default=200, ge=1, alias="S3_DLQ_BULK_MAX")
 
     @property
     def outbox_backoff_seconds(self) -> list[float]:

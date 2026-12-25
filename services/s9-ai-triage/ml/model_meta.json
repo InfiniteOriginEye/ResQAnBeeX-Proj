@@ -1,0 +1,104 @@
+{
+  "version": "1.0",
+  "trained_at": "2026-12-25T05:47:27.341160+00:00",
+  "sklearn_version": "1.10.0",
+  "seed": 42,
+  "training_rows": 366,
+  "test_rows": 92,
+  "total_rows": 458,
+  "label_distribution": {
+    "CRITICAL": 174,
+    "HIGH": 124,
+    "LOW": 76,
+    "MEDIUM": 84
+  },
+  "keyword_vocabulary": [
+    "night",
+    "dawn",
+    "rush_hour",
+    "weekend",
+    "multiple",
+    "casualty",
+    "elderly",
+    "children",
+    "sos",
+    "gas",
+    "hazmat",
+    "water",
+    "structural",
+    "industrial",
+    "remote",
+    "crowded",
+    "isolated"
+  ],
+  "regions": [
+    "north",
+    "south",
+    "east",
+    "west",
+    "central"
+  ],
+  "metrics": {
+    "accuracy": 0.9783,
+    "rules_baseline_accuracy": 0.5435,
+    "hybrid_accuracy": 0.8261,
+    "per_class": {
+      "LOW": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 15
+      },
+      "MEDIUM": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 17
+      },
+      "HIGH": {
+        "precision": 0.96,
+        "recall": 0.96,
+        "f1": 0.96,
+        "support": 25
+      },
+      "CRITICAL": {
+        "precision": 0.9714,
+        "recall": 0.9714,
+        "f1": 0.9714,
+        "support": 35
+      }
+    },
+    "confusion_matrix_labels": [
+      "LOW",
+      "MEDIUM",
+      "HIGH",
+      "CRITICAL"
+    ],
+    "confusion_matrix": [
+      [
+        15,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        17,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        24,
+        1
+      ],
+      [
+        0,
+        0,
+        1,
+        34
+      ]
+    ]
+  }
+}

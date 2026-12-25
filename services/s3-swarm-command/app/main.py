@@ -7,10 +7,17 @@ from datetime import UTC, datetime
 
 import httpx
 import structlog
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from slowapi import Limiter
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
+from slowapi.util import get_remote_address
 
+from app.api.admin import router as admin_router
+from app.api.dlq_admin import create_dlq_admin_router
 from app.api.fleet_state import router as fleet_state_router
 from app.api.health import router as health_router
 from app.api.lifecycle import router as lifecycle_router
@@ -246,19 +253,33 @@ def create_app(
         lifespan=lifespan,
     )
     app.state.settings = settings
+    app_limiter = Limiter(key_func=get_remote_address, key_style="endpoint")
+    app.state.limiter = app_limiter
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.resolved_cors_origins(),
         allow_credentials=False,
-        allow_methods=["GET", "OPTIONS"],
-        allow_headers=["Content-Type"],
+        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "X-API-Key"],
         expose_headers=[],
     )
+    app.add_middleware(SlowAPIMiddleware)
+
+    @app.exception_handler(RateLimitExceeded)
+    async def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+        client_ip = request.client.host if request.client else "unknown"
+        logger.warning("api.rate_limited", path=request.url.path, client_ip=client_ip)
+        return JSONResponse(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            content={"detail": f"Rate limit exceeded: {exc.detail}"},
+        )
 
     app.include_router(health_router)
     app.include_router(missions_router)
     app.include_router(lifecycle_router)
     app.include_router(fleet_state_router)
+    app.include_router(admin_router)
+    app.include_router(create_dlq_admin_router(app_limiter))
 
     @app.get("/metrics")
     async def metrics() -> Response:

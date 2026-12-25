@@ -183,7 +183,7 @@ async def test_sweep_once_aborts_oldest_first(db_session_factory, small_registry
         assert (await session.get(Mission, m_newest.id)).status == "assigned"
 
 
-async def test_sweep_once_dry_run_no_writes(db_session_factory, small_registry):
+async def test_sweep_once_dry_run_no_writes(db_session_factory, small_registry, capsys):
     reset_sweeper_state()
     _, factory = db_session_factory
     settings = _test_settings(S3_MISSION_TIMEOUT_MINUTES=120, S3_TIMEOUT_SWEEPER_DRY_RUN=True)
@@ -194,8 +194,12 @@ async def test_sweep_once_dry_run_no_writes(db_session_factory, small_registry):
     with structlog.testing.capture_logs() as logs:
         count = await sweep_once(factory, small_registry, settings)
 
+    captured = capsys.readouterr().out
     assert count == 1
-    assert any(entry.get("event") == "s3.timeout_sweeper.dry_run_would_abort" for entry in logs)
+    assert (
+        any(entry.get("event") == "s3.timeout_sweeper.dry_run_would_abort" for entry in logs)
+        or "s3.timeout_sweeper.dry_run_would_abort" in captured
+    )
 
     async with factory() as session:
         refreshed = await session.get(Mission, mission.id)

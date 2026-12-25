@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResQAnBeeX — Mission History &amp; Timeline</title>
+  <link rel="stylesheet" href="./history-view.css" />
+</head>
+<body>
+  <header class="rq-hist-header">
+    <h1 class="rq-hist-title">Mission History</h1>
+    <div class="rq-hist-actions">
+      <a class="rq-nav-link" href="/shared/map.html" target="_blank" rel="noopener noreferrer">Map View</a>
+      <span id="serviceHealth" class="rq-health-pill">S3: Checking&hellip;</span>
+      <button id="refreshBtn" class="rq-btn" type="button">Refresh</button>
+    </div>
+  </header>
+
+  <section class="rq-filter-bar" aria-label="Mission filters">
+    <div class="rq-filter-group">
+      <label for="filterStatus">Status</label>
+      <select id="filterStatus">
+        <option value="all">All statuses</option>
+        <option value="assigned">assigned</option>
+        <option value="in_progress">in_progress</option>
+        <option value="completed">completed</option>
+        <option value="aborted">aborted</option>
+        <option value="rejected">rejected</option>
+      </select>
+    </div>
+    <div class="rq-filter-group">
+      <label for="filterIncident">Incident ID</label>
+      <input id="filterIncident" type="text" placeholder="Partial UUID&hellip;" />
+    </div>
+    <div class="rq-filter-group">
+      <label for="filterBase">Base</label>
+      <select id="filterBase">
+        <option value="all">All bases</option>
+      </select>
+    </div>
+    <div class="rq-filter-group">
+      <label for="filterRange">Time Range</label>
+      <select id="filterRange">
+        <option value="all">All time</option>
+        <option value="15m">Last 15 min</option>
+        <option value="1h">Last hour</option>
+        <option value="24h">Last 24h</option>
+      </select>
+    </div>
+    <button id="clearFiltersBtn" class="rq-btn" type="button">Clear</button>
+    <span id="resultCount" class="rq-result-count">0 mission(s)</span>
+  </section>
+
+  <main class="rq-layout">
+    <div class="rq-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Mission</th>
+            <th>Status</th>
+            <th>Incident</th>
+            <th>Type</th>
+            <th>Base</th>
+            <th>Assigned</th>
+            <th>Duration</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="historyTableBody"></tbody>
+      </table>
+    </div>
+
+    <aside id="detailPanel" class="rq-detail-panel" hidden aria-label="Mission timeline detail">
+      <div class="rq-detail-header">
+        <h2>Mission Detail</h2>
+        <button id="closeDetailBtn" class="rq-btn" type="button">Close</button>
+      </div>
+      <div id="detailBody"></div>
+    </aside>
+  </main>
+
+  <script>
+    window.HISTORY_CONFIG = window.HISTORY_CONFIG || {
+      s3ApiBase: "http://localhost:18003",
+      s6ApiBase: "http://localhost:18006",
+      s1ApiBase: "http://localhost:18001",
+      refreshMs: 30000,
+      mapUrl: "/shared/map.html",
+      maxMissions: 500
+    };
+  </script>
+  <script src="./history-view.js"></script>
+</body>
+</html>

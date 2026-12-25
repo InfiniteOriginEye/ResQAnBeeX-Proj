@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     service_name: str = Field(default="s9-ai-triage", alias="S9_SERVICE_NAME")
     env: str = Field(default="dev", alias="S9_ENV")
     api_port: int = Field(default=8009, alias="S9_API_PORT")
+    api_key: str = Field(default="dev-key-change-me", alias="S9_API_KEY")
+    dlq_bulk_max: int = Field(default=200, ge=1, alias="S9_DLQ_BULK_MAX")
     cors_origins: str = Field(
         default="http://localhost:8000,http://localhost:18001,http://localhost:18009",
         alias="S9_CORS_ORIGINS",
@@ -60,6 +62,17 @@ class Settings(BaseSettings):
         default=str(SERVICE_ROOT / "config" / "triage_rules.yaml"),
         alias="S9_TRIAGE_RULES_PATH",
     )
+
+    # ML triage classifier settings (Phase 15)
+    ml_enabled: bool = Field(default=True, alias="S9_ML_ENABLED")
+    ml_model_path: str = Field(default="ml/model.joblib", alias="S9_ML_MODEL_PATH")
+    ml_confidence_threshold: float = Field(default=0.6, alias="S9_ML_CONFIDENCE_THRESHOLD")
+    ml_train_seed: int = Field(default=42, alias="S9_ML_TRAIN_SEED")
+    ml_min_accuracy: float = Field(default=0.85, alias="S9_ML_MIN_ACCURACY")
+
+    def resolved_ml_model_path(self) -> Path:
+        raw = Path(self.ml_model_path)
+        return raw if raw.is_absolute() else SERVICE_ROOT / raw
 
     @property
     def outbox_backoff_seconds(self) -> list[float]:

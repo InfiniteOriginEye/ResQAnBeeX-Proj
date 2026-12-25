@@ -84,3 +84,12 @@ Also verifies statically that `map-view.js` contains zero occurrences of `innerH
 ## S1 Incident Widget (`s1-incident-widget.js` / `.css`)
 
 Used by `seoc-duty` and `pol-112` via `<meta name="s1-api-base">` and `<meta name="s1-api-key">` (or `window.S1_CONFIG`). See the header comment in `s1-incident-widget.js` for configuration details.
+
+## Mission History & Timeline (`history.html`)
+
+Standalone zero-build mission history page served at `http://localhost:8000/shared/history.html` (also linked as **Mission History** from `seoc-duty` and `pol-112`, and linked from map mission popups via `?mission=<id>`).
+
+- **Features:** Client-side filtering (status, partial incident ID, base, time range), chronological audit timeline panel from `S3 GET /api/v1/missions/{id}/events`, lazy **Extended** event count badge on map popups, `?focus=<mission_id>` deep-link back to `map.html`, 30s auto-refresh, and `localStorage` persistence (`history_filters_v1`, `history_selected_mission_v1`).
+- **Config (`window.HISTORY_CONFIG`):** `s3ApiBase` (`http://localhost:18003`), `s6ApiBase` (`http://localhost:18006`), `s1ApiBase` (`http://localhost:18001`), `refreshMs` (`30000`), `mapUrl` (`/shared/map.html`), `maxMissions` (`500`).
+- **Known limitations:** No WebSocket live updates (30s polling/manual refresh), no timeline scrubber/playback, mission events only (no cross-service timeline), no CSV/JSON export, no mission comparison view.
+- **Smoke test:** `node frontends/shared/scripts/history-smoke.mjs` (includes static zero-`innerHTML` and positive `textContent` checks).

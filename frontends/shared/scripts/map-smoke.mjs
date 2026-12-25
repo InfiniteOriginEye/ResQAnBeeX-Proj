@@ -174,10 +174,22 @@ const misData = buildMissionPopupData({
   ...sampleMission,
   in_progress_at: "2026-12-25T01:05:00Z",
   last_touched_at: "2026-12-25T01:30:00Z",
+  timeout_override_at: "2026-12-25T04:00:00Z",
+  effective_timeout_at: "2026-12-25T04:00:00Z",
 });
 assert.equal(misData.unitCount, 2);
 assert.equal(misData.inProgressAt, "2026-12-25T01:05:00Z");
 assert.equal(misData.lastTouchedAt, "2026-12-25T01:30:00Z");
+assert.equal(misData.timeoutOverrideAt, "2026-12-25T04:00:00Z");
+assert.equal(misData.effectiveTimeoutAt, "2026-12-25T04:00:00Z");
+assert.equal(
+  mapView.formatTimeoutCountdown("2026-12-25T02:23:00Z", Date.parse("2026-12-25T01:00:00Z")),
+  "times out in 1h 23m"
+);
+assert.equal(
+  mapView.formatTimeoutCountdown("2026-12-25T00:55:00Z", Date.parse("2026-12-25T01:00:00Z")),
+  "expired 5m ago"
+);
 console.log("PASS: base/hazard/mission popup data assertions");
 
 // 7. buildIncidentPopup returns a DOM element (not an HTML string) using stub document

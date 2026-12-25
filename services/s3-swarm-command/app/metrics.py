@@ -182,3 +182,51 @@ MISSIONS_TOUCHED_TOTAL = Counter(
     "s3_missions_touched_total",
     "Total successful heartbeat /touch calls resetting mission timeout",
 )
+
+MISSIONS_EXTENDED_TOTAL = Counter(
+    "s3_missions_extended_total",
+    "Total successful POST /extend calls overriding mission timeout deadline",
+)
+
+TIMEOUT_OVERRIDE_MINUTES_TOTAL = Histogram(
+    "s3_timeout_override_minutes_total",
+    "Distribution of extra_minutes passed to POST /extend",
+    buckets=(5, 15, 30, 60, 120, 240, 480, 1440),
+)
+
+TIMEOUT_SWEEPER_MANUAL_RUNS_TOTAL = Counter(
+    "s3_timeout_sweeper_manual_runs_total",
+    "Total manual sweep runs triggered via POST /api/v1/admin/sweep",
+)
+
+MISSION_STARTED_EVENTS_PUBLISHED_TOTAL = Counter(
+    "s3_mission_started_events_published_total",
+    "Total mission.started outbox events created on assigned -> in_progress transition",
+)
+
+MISSION_EVENTS_QUERIED_TOTAL = Counter(
+    "s3_mission_events_queried_total",
+    "Total GET /api/v1/missions/{id}/events requests served",
+)
+
+DLQ_REPLAYS_TOTAL = Counter(
+    "s3_dlq_replays_total",
+    "Total single DLQ replay attempts by result (ok|failed|not_found|conflict)",
+    ["result"],
+)
+
+DLQ_DELETES_TOTAL = Counter(
+    "s3_dlq_deletes_total",
+    "Total DLQ entries deleted via admin API",
+)
+
+DLQ_BULK_REPLAYS_TOTAL = Counter(
+    "s3_dlq_bulk_replays_total",
+    "Total bulk DLQ replay operations by result (ok|partial|failed)",
+    ["result"],
+)
+
+DLQ_REPLAY_ENTRIES_REPROCESSED_TOTAL = Counter(
+    "s3_dlq_replay_entries_reprocessed_total",
+    "Total individual DLQ entries successfully requeued via single or bulk replay",
+)

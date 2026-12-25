@@ -4,8 +4,13 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
+import structlog
+
+from app.metrics import ML_RULES_AGREEMENT_TOTAL
 from app.triage.ml_stub import MLTriageHook
 from app.triage.rules import LEVEL_ORDER, LEVEL_RANK, TriageRules
+
+logger = structlog.get_logger(__name__)
 
 TIER_ASSET_SUGGESTIONS: dict[str, tuple[str, ...]] = {
     "local": ("local_response_team",),
@@ -35,11 +40,19 @@ def _clamp_score(score: int) -> int:
 class TriageEngine:
     """Combines deterministic rule evaluation with raise-only ML hook output."""
 
-    def __init__(self, rules: TriageRules, ml_hook: MLTriageHook | None = None) -> None:
+    def __init__(self, rules: TriageRules, ml_hook: Any | None = None) -> None:
         self.rules = rules
-        self.ml_hook = ml_hook or MLTriageHook()
+        self.ml_hook: Any = ml_hook if ml_hook is not None else MLTriageHook()
+
+    def set_ml_hook(self, ml_hook: Any) -> None:
+        """Replace the active ML hook (e.g., after lifespan model loading or in tests)."""
+        self.ml_hook = ml_hook
 
     async def run(self, incident: dict[str, Any]) -> dict[str, Any]:
+        incident_id = incident["id"]
+        if isinstance(incident_id, str):
+            incident_id = uuid.UUID(incident_id)
+
         incident_type = str(incident.get("incident_type", "other"))
         incoming_severity = str(incident.get("severity", "low")).strip().lower()
         is_recent = bool(incident.get("is_recent", False))
@@ -90,21 +103,51 @@ class TriageEngine:
         suggested_assets = list(equipment) + list(TIER_ASSET_SUGGESTIONS.get(response_tier, ()))
         triage_method = "rules"
 
-        # Optional ML hook (Phase 4 returns None; ML may only raise level/score)
+        # Optional ML hook (Phase 15: raise-only merge; agree/lower/skip stays "rules")
         ml_override = await self.ml_hook.classify(incident)
         if isinstance(ml_override, dict) and ml_override:
-            triage_method = str(ml_override.get("triage_method") or "hybrid")
-            if triage_method not in {"ml", "hybrid"}:
-                triage_method = "hybrid"
-
-            if "priority_score" in ml_override and ml_override["priority_score"] is not None:
-                ml_score = _clamp_score(int(ml_override["priority_score"]))
-                priority_score = max(priority_score, ml_score)
+            rules_level = triage_level
+            rules_score = priority_score
+            raised = False
+            saw_level = False
+            saw_score = False
+            level_result: str | None = None
 
             if "triage_level" in ml_override and ml_override["triage_level"]:
                 ml_level = str(ml_override["triage_level"]).strip().upper()
                 if ml_level in LEVEL_RANK:
-                    triage_level = _max_level(triage_level, ml_level)
+                    saw_level = True
+                    ml_rank = LEVEL_RANK[ml_level]
+                    rules_rank = LEVEL_RANK[rules_level]
+                    if ml_rank > rules_rank:
+                        triage_level = ml_level
+                        raised = True
+                        level_result = "ml_higher"
+                        logger.info(
+                            "s9.ml.raised_triage_level",
+                            incident_id=str(incident_id),
+                            rules_level=rules_level,
+                            ml_level=ml_level,
+                            confidence=ml_override.get("confidence"),
+                        )
+                    elif ml_rank < rules_rank:
+                        level_result = "ml_lower"
+                        logger.debug(
+                            "s9.ml.lower_rejected",
+                            incident_id=str(incident_id),
+                            rules_level=rules_level,
+                            ml_level=ml_level,
+                            confidence=ml_override.get("confidence"),
+                        )
+                    else:
+                        level_result = "agree"
+
+            if "priority_score" in ml_override and ml_override["priority_score"] is not None:
+                saw_score = True
+                ml_score = _clamp_score(int(ml_override["priority_score"]))
+                if ml_score > rules_score:
+                    priority_score = ml_score
+                    raised = True
 
             if "response_tier" in ml_override and ml_override["response_tier"]:
                 response_tier = str(ml_override["response_tier"]).strip().lower()
@@ -118,9 +161,22 @@ class TriageEngine:
             ):
                 estimated_response_minutes = max(1, int(ml_override["estimated_response_minutes"]))
 
-        incident_id = incident["id"]
-        if isinstance(incident_id, str):
-            incident_id = uuid.UUID(incident_id)
+            if raised:
+                requested_method = str(ml_override.get("triage_method") or "hybrid")
+                triage_method = (
+                    requested_method if requested_method in {"ml", "hybrid"} else "hybrid"
+                )
+            else:
+                triage_method = "rules"
+
+            if level_result is not None:
+                ML_RULES_AGREEMENT_TOTAL.labels(result=level_result).inc()
+            elif saw_score:
+                ML_RULES_AGREEMENT_TOTAL.labels(result="ml_higher" if raised else "ml_lower").inc()
+            elif not saw_level:
+                ML_RULES_AGREEMENT_TOTAL.labels(result="ml_skipped").inc()
+        else:
+            ML_RULES_AGREEMENT_TOTAL.labels(result="ml_skipped").inc()
 
         return {
             "id": uuid.uuid4(),

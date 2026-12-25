@@ -106,11 +106,32 @@ Set `S3_TIMEOUT_SWEEPER_DRY_RUN=true` to log `s3.timeout_sweeper.dry_run_would_a
 
 ### Known limitations
 
-- No per-mission timeout override or "extend timeout" endpoint.
 - No `in_progress -> assigned` rollback.
 - No notification when timeout is imminent or auto-abort fires (visible via `GET /api/v1/missions?status=aborted`, metrics, or the dashed red mission line on the operational map).
-- `/touch` does not distinguish operator vs automated telemetry callers and does not persist a touch audit log (`note` is reserved for future use).
-- No abandonment detection if a mission is continuously touched forever.
+- Extend is from-now (non-cumulative) and only moves forward (no cancel-extend or bulk-extend endpoint).
+- No actor granularity beyond `"pipeline"`, `"operator"`, and `"sweeper"` (admin and operator endpoints share `S3_API_KEY`).
+- `mission_events` is not yet exposed via REST (Phase 14) and has no retention policy.
+
+## Extend endpoint (Phase 13)
+
+- `POST /api/v1/missions/{mission_id}/extend` (`X-API-Key` required) with `{"extra_minutes": 60, "reason": "optional"}` (`1 <= extra_minutes <= S3_MAX_EXTEND_MINUTES`, default `1440`).
+- Sets `timeout_override_at = now + extra_minutes` (non-cumulative floor respected by the sweeper).
+- `MissionOut` exposes both stored `timeout_override_at` and computed `effective_timeout_at` (`null` for terminal missions).
+
+## Manual sweep (Phase 13)
+
+- `POST /api/v1/admin/sweep` (`X-API-Key` required) triggers an immediate sweep cycle returning `{aborted_count, details[], swept_at}`.
+- Does not mutate `/health`'s background sweeper state; increments `s3_timeout_sweeper_manual_runs_total`.
+
+## Mission events (Phase 13)
+
+- `mission_events` append-only table records `assigned`, `rejected`, `in_progress`, `touched`, `extended`, `completed`, and `aborted` with `actor` (`pipeline | operator | sweeper`) and JSON `event_data`.
+- Historical missions are backfilled best-effort by Alembic migration `0005_mission_events_and_override` (guarded by `COUNT(*) == 0` for idempotency).
+
+## Events API & `mission.started` (Phase 14)
+
+- `GET /api/v1/missions/{mission_id}/events` — open chronological audit timeline (`created_at ASC, id ASC`) with `?limit=&offset=&event_type=&actor=` (comma-separated filters supported), returning `{mission_id, total, limit, offset, summary, items}`.
+- `mission.started` — flat outbox event published on `assigned -> in_progress` (`partition_key=incident_id`, no `fleet.state` row since reservations remain held). Topic/subject configurable via `S3_KAFKA_PUBLISH_TOPIC_MISSION_STARTED` and `S3_NATS_PUBLISH_SUBJECT_MISSION_STARTED`.
 
 ## Environment Variables (`S3_*`)
 
@@ -131,3 +152,15 @@ docker compose -f docker-compose.s1.yml up -d
 services\s1-incident-intake\.venv\Scripts\python.exe services/s3-swarm-command/scripts/smoke_test.py
 docker compose -f docker-compose.s1.yml down
 ```
+
+## DLQ Admin (Phase 16)
+
+Authenticated with `X-API-Key: $S3_API_KEY` (default `dev-key-change-me`). Manages `swarm_dlq` (outbox DLQ).
+
+- `GET /api/v1/admin/dlq` — paginated list (`limit`, `offset`, `dlq_type`, `since`, `until`, `error_contains`)
+- `GET /api/v1/admin/dlq/{entry_id}?include_payload=true` — inspect entry (preview max 2000 chars; full max 20000 chars)
+- `POST /api/v1/admin/dlq/{entry_id}/replay` — requeue to `swarm_outbox` preserving `topic` & `partition_key` (`10/minute` per API key)
+- `DELETE /api/v1/admin/dlq/{entry_id}` — delete entry
+- `POST /api/v1/admin/dlq/bulk-replay` — bulk requeue in `failed_at ASC` order (`3/minute` per API key, capped by `S3_DLQ_BULK_MAX=200`)
+
+Metrics: `s3_dlq_replays_total{result}`, `s3_dlq_deletes_total`, `s3_dlq_bulk_replays_total{result}`, `s3_dlq_replay_entries_reprocessed_total`.

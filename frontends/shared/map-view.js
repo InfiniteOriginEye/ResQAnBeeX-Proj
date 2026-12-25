@@ -276,6 +276,22 @@
     };
   }
 
+  function formatTimeoutCountdown(isoString, nowMs) {
+    if (!isoString) return "";
+    const target = Date.parse(isoString);
+    if (Number.isNaN(target)) return "";
+    const ref = typeof nowMs === "number" ? nowMs : Date.now();
+    const diffMin = Math.round((target - ref) / 60000);
+    if (diffMin < 0) {
+      const absMin = Math.abs(diffMin);
+      return "expired " + (absMin >= 60 ? Math.floor(absMin / 60) + "h " + (absMin % 60) + "m" : absMin + "m") + " ago";
+    }
+    if (diffMin >= 60) {
+      return "times out in " + Math.floor(diffMin / 60) + "h " + (diffMin % 60) + "m";
+    }
+    return "times out in " + diffMin + "m";
+  }
+
   function buildMissionPopupData(mission) {
     const m = mission || {};
     const units = Array.isArray(m.assignments) ? m.assignments.length : 0;
@@ -288,6 +304,8 @@
       outcomeReason: m.outcome_reason || m.completion_reason || m.abort_reason || "",
       inProgressAt: m.in_progress_at || "",
       lastTouchedAt: m.last_touched_at || "",
+      timeoutOverrideAt: m.timeout_override_at || "",
+      effectiveTimeoutAt: m.effective_timeout_at || "",
     };
   }
 
@@ -415,7 +433,32 @@
     appendRow(div, "Units", data.unitCount);
     if (data.inProgressAt) appendRow(div, "In Progress At", formatTimestamp(data.inProgressAt));
     if (data.lastTouchedAt) appendRow(div, "Last Touched", formatTimestamp(data.lastTouchedAt));
+    if (data.effectiveTimeoutAt) {
+      appendRow(
+        div,
+        "Timeout",
+        formatTimestamp(data.effectiveTimeoutAt) +
+          " (" +
+          formatTimeoutCountdown(data.effectiveTimeoutAt) +
+          ")"
+      );
+    }
+    if (data.timeoutOverrideAt) {
+      const extRow = makeEl("div", "rq-popup-row rq-extend-slot");
+      extRow.appendChild(makeEl("span", "rq-popup-label", "Extended: "));
+      extRow.appendChild(makeEl("span", "rq-popup-value", "Yes"));
+      div.appendChild(extRow);
+    }
     if (data.outcomeReason) appendRow(div, "Reason", data.outcomeReason);
+    if (data.id) {
+      const linkWrap = makeEl("div", "rq-popup-row");
+      const link = makeEl("a", "", "View full timeline \u2192");
+      link.href = "./history.html?mission=" + encodeURIComponent(data.id);
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      linkWrap.appendChild(link);
+      div.appendChild(linkWrap);
+    }
     return div;
   }
 
@@ -551,6 +594,15 @@
 
     // Live cache synced by polling and WS push
     const liveIncidentsById = new Map();
+    const extendCountCache = new Map();
+    let focusApplied = false;
+    const focusMissionId = (function () {
+      try {
+        return new URLSearchParams(window.location.search).get("focus") || "";
+      } catch (_err) {
+        return "";
+      }
+    })();
     let lastSnapshot = {
       incidents: [],
       triages: [],
@@ -821,8 +873,43 @@
         };
         if (style.dashArray) polyOpts.dashArray = style.dashArray;
         const line = L.polyline(coords, polyOpts);
-        line.bindPopup(buildMissionPopup(mission));
+        const popupEl = buildMissionPopup(mission);
+        line.bindPopup(popupEl);
+        if (mission.timeout_override_at) {
+          line.on("popupopen", function () {
+            const slot = popupEl.querySelector(".rq-extend-slot .rq-popup-value");
+            if (!slot) return;
+            if (extendCountCache.has(mission.id)) {
+              slot.textContent = "Yes (" + extendCountCache.get(mission.id) + " extend(s))";
+              return;
+            }
+            fetchJsonWithTimeout(
+              cfg.s3ApiBase +
+                "/api/v1/missions/" +
+                encodeURIComponent(mission.id) +
+                "/events?event_type=extended",
+              10000
+            )
+              .then(function (evData) {
+                const count = typeof evData.total === "number" ? evData.total : 0;
+                extendCountCache.set(mission.id, count);
+                slot.textContent = "Yes (" + count + " extend(s))";
+              })
+              .catch(function () {
+                // Non-fatal: keep base "Yes" label
+              });
+          });
+        }
         line.addTo(layers.missions);
+
+        if (focusMissionId && !focusApplied && mission.id === focusMissionId) {
+          focusApplied = true;
+          map.fitBounds(L.latLngBounds(coords), { padding: [50, 50], maxZoom: 12 });
+          line.setStyle({ weight: 7 });
+          setTimeout(function () {
+            line.setStyle({ weight: style.weight });
+          }, 3000);
+        }
       });
     }
 
@@ -992,6 +1079,7 @@
     buildBasePopupData: buildBasePopupData,
     buildHazardPopupData: buildHazardPopupData,
     buildMissionPopupData: buildMissionPopupData,
+    formatTimeoutCountdown: formatTimeoutCountdown,
     buildIncidentPopup: buildIncidentPopup,
     buildBasePopup: buildBasePopup,
     buildHazardPopup: buildHazardPopup,

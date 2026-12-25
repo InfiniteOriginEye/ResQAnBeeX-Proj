@@ -84,6 +84,7 @@ async def test_affected_people_500_boosts_and_bumps_level_and_uses_max_resources
 
 async def test_ml_hook_raise_only_and_hybrid_method(rules_path: Path):
     rules = load_triage_rules(rules_path)
+    # Raising by priority_score or triage_level produces "hybrid"
     raising_engine = TriageEngine(rules, ml_hook=_OverrideMLHook({"priority_score": 99}))
     raised = await raising_engine.run(
         {
@@ -97,6 +98,7 @@ async def test_ml_hook_raise_only_and_hybrid_method(rules_path: Path):
     assert raised["priority_score"] == 99
     assert raised["triage_method"] == "hybrid"
 
+    # Lowering is rejected and stays "rules" per Phase 15 merge policy
     lowering_engine = TriageEngine(
         rules, ml_hook=_OverrideMLHook({"priority_score": 10, "triage_level": "LOW"})
     )
@@ -112,4 +114,18 @@ async def test_ml_hook_raise_only_and_hybrid_method(rules_path: Path):
     # Rules floor wins — ML may never downgrade
     assert lowered["priority_score"] == 70
     assert lowered["triage_level"] == "HIGH"
-    assert lowered["triage_method"] == "hybrid"
+    assert lowered["triage_method"] == "rules"
+
+    # Returning None (ML skipped/disabled/low-confidence) keeps "rules"
+    null_engine = TriageEngine(rules, ml_hook=_OverrideMLHook(None))
+    skipped = await null_engine.run(
+        {
+            "id": str(uuid.uuid4()),
+            "incident_type": "flood",
+            "severity": "low",
+            "is_recent": False,
+            "metadata_json": {},
+        }
+    )
+    assert skipped["triage_level"] == "HIGH"
+    assert skipped["triage_method"] == "rules"

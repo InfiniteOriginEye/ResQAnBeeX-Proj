@@ -10,10 +10,11 @@ WORKDIR /app
 COPY pyproject.toml requirements.txt ./
 COPY app ./app
 COPY config ./config
+COPY ml ./ml
 COPY alembic.ini ./
 COPY alembic ./alembic
 
-RUN pip install --upgrade pip && pip install -r requirements.txt
+RUN pip install --upgrade pip && pip install -r requirements.txt && test -f ml/model.joblib
 
 EXPOSE 8009
 

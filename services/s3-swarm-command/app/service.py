@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clients.s1_client import IncidentNotFound, S1Client
 from app.consumers.base import MalformedDispatchError, ReservationRaceError
+from app.events import record_event
 from app.fleet.registry import FleetRegistry
 from app.fleet.reservation import (
     FleetExhausted,
@@ -81,6 +82,14 @@ async def _create_rejected_mission(
         created_at=now,
     )
     session.add_all([mission, outbox])
+    await record_event(
+        session,
+        mission.id,
+        "rejected",
+        "pipeline",
+        dispatch_decision_id=str(dispatch.id),
+        outcome_reason="insufficient_fleet_capacity",
+    )
     try:
         await session.commit()
     except IntegrityError:
@@ -218,6 +227,14 @@ async def process_dispatch_ready(
             created_at=now,
         )
         session.add_all([mission, outbox, fleet_outbox])
+        await record_event(
+            session,
+            mission.id,
+            "assigned",
+            "pipeline",
+            dispatch_decision_id=str(dispatch.id),
+            nearest_base=base.id,
+        )
         try:
             await session.commit()
         except IntegrityError as exc:

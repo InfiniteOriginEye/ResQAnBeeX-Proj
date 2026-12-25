@@ -5,18 +5,21 @@ import uuid
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
 
 from app.api.auth import verify_api_key
+from app.api.missions import mission_to_out
 from app.lifecycle import (
     InvalidTransition,
     LifecycleConflict,
     MissionNotFound,
     abort_mission,
     complete_mission,
+    extend_mission,
     start_in_progress,
     touch_mission,
 )
 from app.schemas import (
     AbortMissionRequest,
     CompleteMissionRequest,
+    ExtendMissionRequest,
     MissionOut,
     StartInProgressRequest,
     TouchMissionRequest,
@@ -46,12 +49,13 @@ async def complete_mission_endpoint(
                 registry=request.app.state.fleet_registry,
                 completed_topic=settings.kafka_publish_topic_mission_completed,
                 fleet_state_topic=settings.kafka_publish_topic_fleet_state,
+                actor="operator",
             )
         except MissionNotFound as exc:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
         except (InvalidTransition, LifecycleConflict) as exc:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
-    return MissionOut.model_validate(mission)
+    return mission_to_out(mission, settings.mission_timeout_minutes)
 
 
 @router.post(
@@ -75,12 +79,13 @@ async def abort_mission_endpoint(
                 registry=request.app.state.fleet_registry,
                 aborted_topic=settings.kafka_publish_topic_mission_aborted,
                 fleet_state_topic=settings.kafka_publish_topic_fleet_state,
+                actor="operator",
             )
         except MissionNotFound as exc:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
         except (InvalidTransition, LifecycleConflict) as exc:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
-    return MissionOut.model_validate(mission)
+    return mission_to_out(mission, settings.mission_timeout_minutes)
 
 
 @router.post(
@@ -94,14 +99,20 @@ async def in_progress_endpoint(
     payload: StartInProgressRequest | None = Body(default=None),
 ) -> MissionOut:
     note = payload.note if payload is not None else None
+    settings = request.app.state.settings
     async with request.app.state.session_factory() as session:
         try:
-            mission = await start_in_progress(mission_id=mission_id, session=session, note=note)
+            mission = await start_in_progress(
+                mission_id=mission_id,
+                session=session,
+                note=note,
+                started_topic=settings.kafka_publish_topic_mission_started,
+            )
         except MissionNotFound as exc:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
         except (InvalidTransition, LifecycleConflict) as exc:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
-    return MissionOut.model_validate(mission)
+    return mission_to_out(mission, settings.mission_timeout_minutes)
 
 
 @router.post(
@@ -115,6 +126,7 @@ async def touch_endpoint(
     payload: TouchMissionRequest | None = Body(default=None),
 ) -> MissionOut:
     note = payload.note if payload is not None else None
+    settings = request.app.state.settings
     async with request.app.state.session_factory() as session:
         try:
             mission = await touch_mission(mission_id=mission_id, session=session, note=note)
@@ -122,4 +134,37 @@ async def touch_endpoint(
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
         except (InvalidTransition, LifecycleConflict) as exc:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
-    return MissionOut.model_validate(mission)
+    return mission_to_out(mission, settings.mission_timeout_minutes)
+
+
+@router.post(
+    "/api/v1/missions/{mission_id}/extend",
+    response_model=MissionOut,
+    dependencies=[Depends(verify_api_key)],
+)
+async def extend_endpoint(
+    mission_id: uuid.UUID,
+    request: Request,
+    payload: ExtendMissionRequest,
+) -> MissionOut:
+    settings = request.app.state.settings
+    if payload.extra_minutes > settings.max_extend_minutes:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"extra_minutes must be <= {settings.max_extend_minutes}",
+        )
+    async with request.app.state.session_factory() as session:
+        try:
+            mission = await extend_mission(
+                mission_id=mission_id,
+                extra_minutes=payload.extra_minutes,
+                reason=payload.reason,
+                session=session,
+                max_extend_minutes=settings.max_extend_minutes,
+                actor="operator",
+            )
+        except MissionNotFound as exc:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        except (InvalidTransition, LifecycleConflict) as exc:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    return mission_to_out(mission, settings.mission_timeout_minutes)

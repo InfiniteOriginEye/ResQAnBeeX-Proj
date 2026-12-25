@@ -97,3 +97,15 @@ docker compose -f docker-compose.s1.yml up -d
 services\s1-incident-intake\.venv\Scripts\python.exe services/s6-emergency-integration/scripts/smoke_test.py
 docker compose -f docker-compose.s1.yml down
 ```
+
+## DLQ Admin (Phase 16)
+
+Authenticated with `X-API-Key: $S6_API_KEY` (default `dev-key-change-me`). Manages `integration_dlq` (outbox DLQ).
+
+- `GET /api/v1/admin/dlq` — paginated list (`limit`, `offset`, `dlq_type`, `since`, `until`, `error_contains`)
+- `GET /api/v1/admin/dlq/{entry_id}?include_payload=true` — inspect entry (preview max 2000 chars; full max 20000 chars)
+- `POST /api/v1/admin/dlq/{entry_id}/replay` — requeue to `integration_outbox` preserving `topic` (`10/minute` per API key)
+- `DELETE /api/v1/admin/dlq/{entry_id}` — delete entry
+- `POST /api/v1/admin/dlq/bulk-replay` — bulk requeue in `failed_at ASC` order (`3/minute` per API key, capped by `S6_DLQ_BULK_MAX=200`)
+
+Metrics: `s6_dlq_replays_total{result}`, `s6_dlq_deletes_total`, `s6_dlq_bulk_replays_total{result}`, `s6_dlq_replay_entries_reprocessed_total`.

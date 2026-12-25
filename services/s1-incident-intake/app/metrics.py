@@ -57,3 +57,25 @@ WEBSOCKET_CONNECTIONS_GAUGE = Gauge(
     "s1_websocket_connections",
     "Active WebSocket connections on /ws/incidents",
 )
+
+DLQ_REPLAYS_TOTAL = Counter(
+    "s1_dlq_replays_total",
+    "Total single DLQ replay attempts by result (ok|failed|not_found|conflict)",
+    ["result"],
+)
+
+DLQ_DELETES_TOTAL = Counter(
+    "s1_dlq_deletes_total",
+    "Total DLQ entries deleted via admin API",
+)
+
+DLQ_BULK_REPLAYS_TOTAL = Counter(
+    "s1_dlq_bulk_replays_total",
+    "Total bulk DLQ replay operations by result (ok|partial|failed)",
+    ["result"],
+)
+
+DLQ_REPLAY_ENTRIES_REPROCESSED_TOTAL = Counter(
+    "s1_dlq_replay_entries_reprocessed_total",
+    "Total individual DLQ entries successfully requeued via single or bulk replay",
+)

@@ -26,6 +26,14 @@ class ConsumersHealth(BaseModel):
     nats: str
 
 
+class MlHealth(BaseModel):
+    enabled: bool
+    model_loaded: bool
+    model_version: str | None
+    model_accuracy: float | None
+    confidence_threshold: float | None
+
+
 class HealthResponse(BaseModel):
     status: str
     db: str
@@ -33,6 +41,7 @@ class HealthResponse(BaseModel):
     consumers: ConsumersHealth
     outbox: OutboxHealth
     dlq: DlqHealth
+    ml: MlHealth
 
 
 @router.get("/health", response_model=HealthResponse)
@@ -105,6 +114,19 @@ async def health(request: Request) -> HealthResponse:
     if any(state == "stopped" for state in consumer_map.values()):
         overall = "degraded"
 
+    ml_hook = getattr(request.app.state, "ml_hook", None)
+    ml_health = MlHealth(
+        enabled=bool(settings.ml_enabled),
+        model_loaded=bool(getattr(ml_hook, "model_loaded", False)),
+        model_version=getattr(ml_hook, "model_version", None),
+        model_accuracy=getattr(ml_hook, "model_accuracy", None),
+        confidence_threshold=(
+            getattr(ml_hook, "confidence_threshold", None)
+            if ml_hook is not None
+            else settings.ml_confidence_threshold
+        ),
+    )
+
     return HealthResponse(
         status=overall,
         db=db_status,
@@ -118,4 +140,5 @@ async def health(request: Request) -> HealthResponse:
             oldest_pending_seconds=oldest_pending_seconds,
         ),
         dlq=DlqHealth(recent=dlq_recent, total=dlq_total),
+        ml=ml_health,
     )

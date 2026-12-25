@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     service_name: str = Field(default="s6-emergency-integration", alias="S6_SERVICE_NAME")
     env: str = Field(default="dev", alias="S6_ENV")
     api_port: int = Field(default=8006, alias="S6_API_PORT")
+    api_key: str = Field(default="dev-key-change-me", alias="S6_API_KEY")
+    dlq_bulk_max: int = Field(default=200, ge=1, alias="S6_DLQ_BULK_MAX")
     cors_origins: str = Field(
         default="http://localhost:8000,http://localhost:18001,http://localhost:18006",
         alias="S6_CORS_ORIGINS",

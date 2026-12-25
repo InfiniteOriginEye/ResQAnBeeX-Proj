@@ -1,6 +1,15 @@
 # S9 AI/ML Triage (`services/s9-ai-triage`)
 
-Phase 4 deterministic rule-based triage microservice (port `8009`) with a pluggable Phase 5 ML hook scaffold (`app/triage/ml_stub.py`).
+Phase 15 hybrid triage microservice (port `8009`): deterministic YAML rules baseline combined with a raise-only scikit-learn `GradientBoostingClassifier` (`app/ml/classifier.py`).
+
+## ML Model
+
+- **Model:** scikit-learn `GradientBoostingClassifier` (`n_estimators=50`, `max_depth=3`, `random_state=42`) over `ColumnTransformer` (`OneHotEncoder` for `incident_type`/`severity`/`source`/`channel`/`region`, `StandardScaler` for `hour_of_day`/`day_of_week`/`affected_people_estimate`, binary `kw_*` indicators for 17 fixed description tokens).
+- **Raise-Only Hybrid Merge:** Rules establish the floor. ML raises `triage_level` (`triage_method="hybrid"`) when confident (`>= S9_ML_CONFIDENCE_THRESHOLD`, default `0.6`) and strictly higher than rules. When ML agrees, tries to lower, falls below threshold, fails, or is disabled, S9 stays on `triage_method="rules"`.
+- **Health & Metrics:** `GET /health` includes a non-degrading `ml` status block (`enabled`, `model_loaded`, `model_version`, `model_accuracy`, `confidence_threshold`). Prometheus exposes `s9_ml_predictions_total`, `s9_ml_confidence_histogram`, `s9_ml_rules_agreement_total`, `s9_ml_fallback_total`, and `s9_ml_inference_latency_seconds`.
+- **Artifacts:** See [ml/README.md](ml/README.md) for retraining and evaluation commands.
+- **Known Limitations:** Synthetic training data only (real-world accuracy unverified); no online learning or feedback loop; no model versioning or A/B testing; no per-region/per-type sub-models; no SHAP/LIME explainability; no drift detection; manual retraining only.
+- **Runtime Note:** Local venv is Python `3.14.0` (`scikit-learn==1.10.0`, `joblib==1.6.0`, `pandas==3.1.2`, `numpy==2.5.5`); Docker targets `python:3.12-slim` (check `ml/model_meta.json` `sklearn_version` before shipping across minor sklearn versions).
 
 ## Pipeline Position
 
@@ -48,3 +57,15 @@ docker compose -f docker-compose.s1.yml up -d
 services\s1-incident-intake\.venv\Scripts\python.exe services/s9-ai-triage/scripts/smoke_test.py
 docker compose -f docker-compose.s1.yml down
 ```
+
+## DLQ Admin (Phase 16)
+
+Authenticated with `X-API-Key: $S9_API_KEY` (default `dev-key-change-me`). Manages `triage_dlq` (outbox DLQ).
+
+- `GET /api/v1/admin/dlq` — paginated list (`limit`, `offset`, `dlq_type`, `since`, `until`, `error_contains`)
+- `GET /api/v1/admin/dlq/{entry_id}?include_payload=true` — inspect entry (preview max 2000 chars; full max 20000 chars)
+- `POST /api/v1/admin/dlq/{entry_id}/replay` — requeue to `triage_outbox` with `attempts=0` (`10/minute` per API key)
+- `DELETE /api/v1/admin/dlq/{entry_id}` — delete entry
+- `POST /api/v1/admin/dlq/bulk-replay` — bulk requeue in `failed_at ASC` order (`3/minute` per API key, capped by `S9_DLQ_BULK_MAX=200`)
+
+Metrics: `s9_dlq_replays_total{result}`, `s9_dlq_deletes_total`, `s9_dlq_bulk_replays_total{result}`, `s9_dlq_replay_entries_reprocessed_total`.

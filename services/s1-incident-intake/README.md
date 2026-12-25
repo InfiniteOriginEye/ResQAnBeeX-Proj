@@ -67,3 +67,20 @@ NEXT_PUBLIC_S1_API_KEY=dev-key-change-me
 ```
 
 > **Note:** Phase 3b was skipped on this workstation because `pnpm` is not installed and `apps/web-consoles/package.json` uses `workspace:*` dependencies.
+
+## DLQ Admin (Phase 16)
+
+Authenticated with `X-API-Key: $S1_API_KEY` (default in Compose: `dev-key-change-me`). Manages `incident_dlq` (outbox DLQ).
+
+- `GET /api/v1/admin/dlq` — paginated list (`limit`, `offset`, `dlq_type`, `since`, `until`, `error_contains`)
+- `GET /api/v1/admin/dlq/{entry_id}?include_payload=true` — inspect entry (preview max 2000 chars; full max 20000 chars)
+- `POST /api/v1/admin/dlq/{entry_id}/replay` — requeue to `incident_outbox` with `attempts=0` (`10/minute` per API key)
+- `DELETE /api/v1/admin/dlq/{entry_id}` — delete entry
+- `POST /api/v1/admin/dlq/bulk-replay` — bulk requeue in `failed_at ASC` order (`3/minute` per API key, capped by `S1_DLQ_BULK_MAX=200`)
+
+Metrics: `s1_dlq_replays_total{result}`, `s1_dlq_deletes_total`, `s1_dlq_bulk_replays_total{result}`, `s1_dlq_replay_entries_reprocessed_total`.
+
+```bash
+curl -H "X-API-Key: dev-key-change-me" http://localhost:18001/api/v1/admin/dlq
+curl -X POST -H "X-API-Key: dev-key-change-me" http://localhost:18001/api/v1/admin/dlq/<id>/replay
+```

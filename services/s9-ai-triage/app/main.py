@@ -6,10 +6,16 @@ from contextlib import asynccontextmanager, suppress
 from typing import Any
 
 import structlog
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from slowapi import Limiter
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
+from slowapi.util import get_remote_address
 
+from app.api.dlq_admin import create_dlq_admin_router
 from app.api.health import router as health_router
 from app.api.triage import router as triage_router
 from app.config import Settings, get_settings
@@ -22,6 +28,9 @@ from app.consumers import (
 )
 from app.db import create_engine_and_sessionmaker
 from app.logging_config import configure_logging
+from app.metrics import ML_FALLBACK_TOTAL
+from app.ml.classifier import RealClassifier
+from app.ml.null_classifier import NullClassifier
 from app.outbox import outbox_sweeper_loop
 from app.publishers import (
     CompositePublisher,
@@ -31,7 +40,7 @@ from app.publishers import (
     Publisher,
 )
 from app.service import process_incident
-from app.triage import MLTriageHook, TriageEngine, load_triage_rules
+from app.triage import TriageEngine, load_triage_rules
 
 logger = structlog.get_logger(__name__)
 
@@ -79,10 +88,42 @@ def build_composite_consumer(settings: Settings) -> CompositeConsumer:
     return CompositeConsumer(consumers)
 
 
+def load_ml_hook(settings: Settings) -> Any:
+    """Load RealClassifier when enabled and available, else fall back to NullClassifier."""
+    if not settings.ml_enabled:
+        ML_FALLBACK_TOTAL.labels(reason="disabled").inc()
+        logger.info("s9.ml.disabled", reason="S9_ML_ENABLED=false")
+        return NullClassifier(confidence_threshold=settings.ml_confidence_threshold)
+
+    model_path = settings.resolved_ml_model_path()
+    try:
+        classifier = RealClassifier(
+            model_path=model_path,
+            confidence_threshold=settings.ml_confidence_threshold,
+        )
+        logger.info(
+            "s9.ml.model_loaded",
+            model_path=str(model_path),
+            model_version=classifier.model_version,
+            model_accuracy=classifier.model_accuracy,
+            confidence_threshold=classifier.confidence_threshold,
+        )
+        return classifier
+    except Exception as exc:
+        ML_FALLBACK_TOTAL.labels(reason="model_missing").inc()
+        logger.warning(
+            "s9.ml.model_load_failed",
+            model_path=str(model_path),
+            error=str(exc),
+        )
+        return NullClassifier(confidence_threshold=settings.ml_confidence_threshold)
+
+
 def create_app(
     settings_override: Settings | None = None,
     publisher_override: CompositePublisher | None = None,
     consumer_override: CompositeConsumer | None = None,
+    ml_hook_override: Any | None = None,
     start_background_tasks: bool | None = None,
 ) -> FastAPI:
     settings = settings_override or get_settings()
@@ -93,7 +134,8 @@ def create_app(
         configure_logging()
         # Fail fast if triage_rules.yaml is missing or malformed
         rules = load_triage_rules(settings.triage_rules_path)
-        engine_triage = TriageEngine(rules=rules, ml_hook=MLTriageHook())
+        ml_hook = ml_hook_override if ml_hook_override is not None else load_ml_hook(settings)
+        engine_triage = TriageEngine(rules=rules, ml_hook=ml_hook)
         db_engine, session_factory = create_engine_and_sessionmaker(settings.database_url)
         publisher = publisher_override or build_composite_publisher(settings)
         consumer = consumer_override or build_composite_consumer(settings)
@@ -108,6 +150,7 @@ def create_app(
 
         app.state.settings = settings
         app.state.triage_rules = rules
+        app.state.ml_hook = ml_hook
         app.state.triage_engine = engine_triage
         app.state.engine = db_engine
         app.state.session_factory = session_factory
@@ -171,17 +214,30 @@ def create_app(
         lifespan=lifespan,
     )
     app.state.settings = settings
+    app_limiter = Limiter(key_func=get_remote_address, key_style="endpoint")
+    app.state.limiter = app_limiter
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.resolved_cors_origins(),
         allow_credentials=False,
-        allow_methods=["GET", "OPTIONS"],
-        allow_headers=["Content-Type"],
+        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "X-API-Key"],
         expose_headers=[],
     )
+    app.add_middleware(SlowAPIMiddleware)
+
+    @app.exception_handler(RateLimitExceeded)
+    async def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+        client_ip = request.client.host if request.client else "unknown"
+        logger.warning("api.rate_limited", path=request.url.path, client_ip=client_ip)
+        return JSONResponse(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            content={"detail": f"Rate limit exceeded: {exc.detail}"},
+        )
 
     app.include_router(health_router)
     app.include_router(triage_router)
+    app.include_router(create_dlq_admin_router(app_limiter))
 
     @app.get("/metrics")
     async def metrics() -> Response:

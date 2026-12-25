@@ -1,10 +1,10 @@
-"""Pluggable ML triage hook scaffold (Phase 4 returns None; Phase 5 loads real model)."""
+"""Pluggable ML triage hook interface (Phase 15 keeps MLTriageHook for backward compat)."""
 
-from typing import Any
+from app.ml.null_classifier import NullClassifier
 
 
-class MLTriageHook:
-    """Phase 5 will plug in a real model. Phase 4 returns None."""
+class MLTriageHook(NullClassifier):
+    """Backward-compatible null hook; Phase 15 injects RealClassifier via TriageEngine."""
 
-    async def classify(self, incident: dict[str, Any]) -> dict[str, Any] | None:
-        return None
+
+__all__ = ["MLTriageHook"]

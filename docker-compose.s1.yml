@@ -118,6 +118,7 @@ services:
     container_name: resqanbeex-s9-triage
     environment:
       S9_DATABASE_URL: "postgresql+asyncpg://resq:resq@s9-postgres:5432/s9"
+      S9_API_KEY: "${S9_API_KEY:-dev-key-change-me}"
       S9_EVENT_BUS_MODE: "both"
       S9_KAFKA_BOOTSTRAP: "s1-kafka:9092"
       S9_KAFKA_CONSUME_TOPIC: "incidents.created"
@@ -171,6 +172,7 @@ services:
     container_name: resqanbeex-s6-integration
     environment:
       S6_DATABASE_URL: "postgresql+asyncpg://resq:resq@s6-postgres:5432/s6"
+      S6_API_KEY: "${S6_API_KEY:-dev-key-change-me}"
       S6_EVENT_BUS_MODE: "both"
       S6_KAFKA_BOOTSTRAP_SERVERS: "s1-kafka:9092"
       S6_KAFKA_CONSUME_TOPIC: "triage.completed"
@@ -274,6 +276,55 @@ services:
     networks:
       - s1-net
 
+  s8-postgres:
+    image: postgres:16-alpine
+    container_name: resqanbeex-s8-postgres
+    environment:
+      POSTGRES_USER: resq
+      POSTGRES_PASSWORD: resq
+      POSTGRES_DB: s8
+    ports:
+      - "15436:5432"
+    volumes:
+      - s8_pg:/var/lib/postgresql/data
+    networks:
+      - s1-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U resq -d s8"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  s8-notifications:
+    build:
+      context: ./services/s8-notifications
+      dockerfile: Dockerfile
+    container_name: resqanbeex-s8-notifications
+    environment:
+      S8_DATABASE_URL: "postgresql+asyncpg://resq:resq@s8-postgres:5432/s8"
+      S8_API_KEY: "${S8_API_KEY:-dev-key-change-me}"
+      S8_EVENT_BUS_MODE: "kafka"
+      S8_KAFKA_BOOTSTRAP_SERVERS: "s1-kafka:9092"
+      S8_NATS_URL: "nats://s1-nats:4222"
+      S8_CORS_ORIGINS: "http://localhost:8000,http://localhost:18001,http://localhost:18008"
+      S8_API_PORT: "8008"
+    ports:
+      - "18008:8008"
+    depends_on:
+      s8-postgres:
+        condition: service_healthy
+      s1-kafka:
+        condition: service_healthy
+      s1-nats:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8008/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - s1-net
+
 networks:
   s1-net:
     driver: bridge
@@ -284,3 +335,4 @@ volumes:
   s9_pg:
   s6_pg:
   s3_pg:
+  s8_pg:

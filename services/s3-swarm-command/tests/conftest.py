@@ -17,7 +17,7 @@ from app.consumers.composite import CompositeConsumer
 from app.db import Base, create_engine_and_sessionmaker
 from app.fleet.registry import BaseInfo, FleetRegistry, load_bases_registry
 from app.main import create_app
-from app.models import DroneReservation, Mission
+from app.models import DroneReservation, Mission, MissionEvent
 from app.publishers.composite import CompositePublisher
 from app.schemas import IncidentIn
 from app.sweeper import reset_sweeper_state
@@ -340,6 +340,53 @@ async def api_client(tmp_path: Path, bases_yaml: Path) -> AsyncGenerator[AsyncCl
             yield ac
 
 
+async def backdate_timeout_override_at(
+    mission_id: uuid.UUID,
+    minutes_ago: float,
+    session: AsyncSession,
+) -> None:
+    """Set timeout_override_at into the past (or negative minutes_ago for future)."""
+    await session.execute(
+        update(Mission)
+        .where(Mission.id == mission_id)
+        .values(timeout_override_at=datetime.now(UTC) - timedelta(minutes=minutes_ago))
+    )
+    await session.commit()
+
+
+async def make_mission_with_events(
+    session: AsyncSession,
+    *,
+    minutes_ago: float = 30.0,
+    reservations: int = 1,
+    status: str = "assigned",
+    base_id: str = "base-delhi-01",
+    unit_index_offset: int = 0,
+) -> Mission:
+    """Create a mission with an initial 'assigned' (or 'rejected') MissionEvent."""
+    m = await make_stuck_mission(
+        session,
+        minutes_ago=minutes_ago,
+        reservations=reservations,
+        status=status,
+        base_id=base_id,
+        unit_index_offset=unit_index_offset,
+    )
+    ev_type = "rejected" if status == "rejected" else "assigned"
+    session.add(
+        MissionEvent(
+            id=uuid.uuid4(),
+            mission_id=m.id,
+            event_type=ev_type,
+            actor="pipeline",
+            event_data={"dispatch_decision_id": str(m.dispatch_decision_id)},
+            created_at=m.assigned_at or m.created_at,
+        )
+    )
+    await session.commit()
+    return m
+
+
 __all__ = [
     "FakeConsumer",
     "FakeKafkaPublisher",
@@ -349,6 +396,8 @@ __all__ = [
     "backdate_in_progress_at",
     "backdate_last_touched_at",
     "backdate_mission_assigned_at",
+    "backdate_timeout_override_at",
     "make_in_progress_mission",
+    "make_mission_with_events",
     "make_stuck_mission",
 ]

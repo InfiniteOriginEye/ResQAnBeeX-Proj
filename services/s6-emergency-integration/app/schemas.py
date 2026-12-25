@@ -156,6 +156,73 @@ class HazardListResponse(BaseModel):
     total: int
 
 
+class DlqEntryOut(BaseModel):
+    id: uuid.UUID
+    dlq_type: str = "outbox"
+    failed_at: datetime
+    created_at: datetime
+    attempts: int
+    last_error: str | None = None
+    incident_id: uuid.UUID | None = None
+    mission_id: uuid.UUID | None = None
+    dispatch_decision_id: uuid.UUID | None = None
+    triage_result_id: uuid.UUID | None = None
+    topic: str | None = None
+    source_topic: str | None = None
+    source_bus: str | None = None
+    payload_preview: str | None = None
+    payload_full_size_bytes: int | None = None
+    raw_message_preview: str | None = None
+    error: str | None = None
+
+
+class DlqListSummary(BaseModel):
+    outbox_count: int
+    consumer_count: int = 0
+
+
+class DlqListResponse(BaseModel):
+    items: list[DlqEntryOut]
+    total: int
+    limit: int
+    offset: int
+    summary: DlqListSummary
+
+
+class ReplayResponse(BaseModel):
+    entry_id: uuid.UUID
+    replayed: bool
+    outcome: str
+    details: dict[str, Any] = Field(default_factory=dict)
+    replayed_at: datetime
+
+
+class DlqDeleteResponse(BaseModel):
+    deleted: bool
+    entry_id: uuid.UUID
+
+
+class BulkReplayRequest(BaseModel):
+    dlq_type: str | None = None
+    since: datetime | None = None
+    until: datetime | None = None
+    error_contains: str | None = None
+    max_entries: int = Field(default=50, ge=1)
+
+
+class BulkReplayError(BaseModel):
+    entry_id: uuid.UUID
+    error: str
+
+
+class BulkReplayResponse(BaseModel):
+    matched: int
+    replayed: int
+    skipped: int
+    errors: list[BulkReplayError] = Field(default_factory=list)
+    bulk_replayed_at: datetime
+
+
 def build_event_payload(decision_data: dict[str, Any]) -> dict[str, Any]:
     """Build flat DispatchReadyEvent or DispatchBlockedEvent JSON (no outer wrapper)."""
     if decision_data["decision"] == "ready":

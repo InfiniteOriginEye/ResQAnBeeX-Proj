@@ -2,13 +2,14 @@
 
 import uuid
 from contextlib import AsyncExitStack
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import structlog
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.events import record_event
 from app.fleet.registry import FleetRegistry
 from app.fleet.reservation import get_reservation_lock
 from app.fleet.state_builder import build_fleet_state_event
@@ -21,13 +22,16 @@ from app.metrics import (
     MISSION_ABORTED_TOTAL,
     MISSION_COMPLETED_REASON_TOTAL,
     MISSION_COMPLETED_TOTAL,
+    MISSION_STARTED_EVENTS_PUBLISHED_TOTAL,
+    MISSIONS_EXTENDED_TOTAL,
     MISSIONS_IN_PROGRESS_TOTAL,
     MISSIONS_TOUCHED_TOTAL,
     OUTBOX_PENDING_GAUGE,
     RESERVATION_RELEASED_TOTAL,
+    TIMEOUT_OVERRIDE_MINUTES_TOTAL,
 )
 from app.models import DroneReservation, Mission, SwarmOutbox
-from app.schemas import build_aborted_event, build_completed_event
+from app.schemas import build_aborted_event, build_completed_event, build_started_event
 
 logger = structlog.get_logger(__name__)
 
@@ -73,6 +77,7 @@ async def _transition_mission(
     reason: str,
     event_topic: str,
     fleet_state_topic: str = "fleet.state",
+    actor: str = "operator",
 ) -> tuple[Mission, bool]:
     """Atomically transition an assigned mission to completed/aborted and release units.
 
@@ -201,6 +206,10 @@ async def _transition_mission(
             created_at=now,
         )
         session.add_all([outbox_lifecycle, outbox_fleet])
+        if target_status == "completed":
+            await record_event(session, mission.id, "completed", actor, completion_reason=reason)
+        else:
+            await record_event(session, mission.id, "aborted", actor, abort_reason=reason)
 
         try:
             await session.commit()
@@ -240,6 +249,7 @@ async def complete_mission(
     *,
     completed_topic: str = "mission.completed",
     fleet_state_topic: str = "fleet.state",
+    actor: str = "operator",
 ) -> Mission:
     mission, _ = await _transition_mission(
         mission_id=mission_id,
@@ -249,6 +259,7 @@ async def complete_mission(
         reason=reason,
         event_topic=completed_topic,
         fleet_state_topic=fleet_state_topic,
+        actor=actor,
     )
     return mission
 
@@ -261,6 +272,7 @@ async def abort_mission(
     *,
     aborted_topic: str = "mission.aborted",
     fleet_state_topic: str = "fleet.state",
+    actor: str = "operator",
 ) -> Mission:
     mission, _ = await _transition_mission(
         mission_id=mission_id,
@@ -270,6 +282,7 @@ async def abort_mission(
         reason=reason,
         event_topic=aborted_topic,
         fleet_state_topic=fleet_state_topic,
+        actor=actor,
     )
     return mission
 
@@ -278,9 +291,11 @@ async def start_in_progress(
     mission_id: uuid.UUID,
     session: AsyncSession,
     note: str | None = None,
+    *,
+    started_topic: str = "mission.started",
 ) -> Mission:
     """Atomically transition assigned -> in_progress (idempotent if already in_progress)."""
-    _ = note  # Accepted for forward compatibility; not persisted in Phase 12.
+    _ = note  # Accepted for forward compatibility; not persisted on mission row in Phase 12+.
     now = datetime.now(UTC)
     result = await session.execute(
         update(Mission)
@@ -299,8 +314,22 @@ async def start_in_progress(
             raise InvalidTransition(existing.status, "in_progress")
         raise LifecycleConflict(f"Mission {mission_id} state changed concurrently")
 
+    outbox_started = SwarmOutbox(
+        id=uuid.uuid4(),
+        mission_id=mission.id,
+        incident_id=mission.incident_id,
+        topic=started_topic,
+        partition_key=str(mission.incident_id),
+        payload=build_started_event(mission),
+        attempts=0,
+        created_at=now,
+    )
+    session.add(outbox_started)
+    await record_event(session, mission.id, "in_progress", "operator", note=note)
     await session.commit()
     await session.refresh(mission)
+    OUTBOX_PENDING_GAUGE.inc()
+    MISSION_STARTED_EVENTS_PUBLISHED_TOTAL.inc()
     MISSIONS_IN_PROGRESS_TOTAL.inc()
     logger.info("s3.mission.in_progress", id=str(mission.id), incident_id=str(mission.incident_id))
     return mission
@@ -329,6 +358,7 @@ async def touch_mission(
             raise InvalidTransition(existing.status, "touch")
         raise LifecycleConflict(f"Mission {mission_id} state changed concurrently")
 
+    await record_event(session, mission.id, "touched", "operator", note=note)
     await session.commit()
     await session.refresh(mission)
     MISSIONS_TOUCHED_TOTAL.inc()
@@ -337,5 +367,59 @@ async def touch_mission(
         id=str(mission.id),
         incident_id=str(mission.incident_id),
         status=mission.status,
+    )
+    return mission
+
+
+async def extend_mission(
+    mission_id: uuid.UUID,
+    extra_minutes: int,
+    reason: str | None,
+    session: AsyncSession,
+    *,
+    max_extend_minutes: int = 1440,
+    actor: str = "operator",
+) -> Mission:
+    """Set timeout_override_at = now + extra_minutes for assigned or in_progress missions."""
+    if not isinstance(extra_minutes, int) or isinstance(extra_minutes, bool):
+        raise ValueError("extra_minutes must be an integer")
+    if extra_minutes < 1 or extra_minutes > max_extend_minutes:
+        raise ValueError(f"extra_minutes must be between 1 and {max_extend_minutes}")
+
+    now = datetime.now(UTC)
+    new_override = now + timedelta(minutes=extra_minutes)
+    result = await session.execute(
+        update(Mission)
+        .where(Mission.id == mission_id, Mission.status.in_(["assigned", "in_progress"]))
+        .values(timeout_override_at=new_override)
+        .returning(Mission)
+    )
+    mission = result.scalar_one_or_none()
+    if mission is None:
+        existing = await session.get(Mission, mission_id)
+        if existing is None:
+            raise MissionNotFound(f"Mission {mission_id} not found")
+        if existing.status in ("completed", "aborted", "rejected"):
+            raise InvalidTransition(existing.status, "extend")
+        raise LifecycleConflict(f"Mission {mission_id} state changed concurrently")
+
+    await record_event(
+        session,
+        mission.id,
+        "extended",
+        actor,
+        extra_minutes=extra_minutes,
+        reason=reason,
+        new_override_at=new_override.isoformat(),
+    )
+    await session.commit()
+    await session.refresh(mission)
+    MISSIONS_EXTENDED_TOTAL.inc()
+    TIMEOUT_OVERRIDE_MINUTES_TOTAL.observe(extra_minutes)
+    logger.info(
+        "s3.mission.extended",
+        id=str(mission.id),
+        extra_minutes=extra_minutes,
+        new_override_at=new_override.isoformat(),
     )
     return mission

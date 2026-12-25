@@ -65,3 +65,55 @@ CONSUMER_RUNNING_GAUGE = Gauge(
     "Whether the consumer loop for each bus is currently running (1 or 0)",
     ["bus"],
 )
+
+ML_PREDICTIONS_TOTAL = Counter(
+    "s9_ml_predictions_total",
+    "Total ML triage predictions emitted above confidence threshold",
+    ["triage_level"],
+)
+
+ML_CONFIDENCE_HISTOGRAM = Histogram(
+    "s9_ml_confidence_histogram",
+    "Distribution of ML top-class prediction confidence scores",
+    buckets=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0),
+)
+
+ML_RULES_AGREEMENT_TOTAL = Counter(
+    "s9_ml_rules_agreement_total",
+    "Comparison outcome between ML prediction and deterministic rules baseline",
+    ["result"],
+)
+
+ML_FALLBACK_TOTAL = Counter(
+    "s9_ml_fallback_total",
+    "Total times ML triage fell back to deterministic rules only",
+    ["reason"],
+)
+
+ML_INFERENCE_LATENCY_SECONDS = Histogram(
+    "s9_ml_inference_latency_seconds",
+    "ML classifier inference wall-clock latency in seconds",
+    buckets=(0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0),
+)
+
+DLQ_REPLAYS_TOTAL = Counter(
+    "s9_dlq_replays_total",
+    "Total single DLQ replay attempts by result (ok|failed|not_found|conflict)",
+    ["result"],
+)
+
+DLQ_DELETES_TOTAL = Counter(
+    "s9_dlq_deletes_total",
+    "Total DLQ entries deleted via admin API",
+)
+
+DLQ_BULK_REPLAYS_TOTAL = Counter(
+    "s9_dlq_bulk_replays_total",
+    "Total bulk DLQ replay operations by result (ok|partial|failed)",
+    ["result"],
+)
+
+DLQ_REPLAY_ENTRIES_REPROCESSED_TOTAL = Counter(
+    "s9_dlq_replay_entries_reprocessed_total",
+    "Total individual DLQ entries successfully requeued via single or bulk replay",
+)

@@ -66,6 +66,9 @@ class Mission(Base):
     last_touched_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, default=None
     )
+    timeout_override_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=None
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )
@@ -151,5 +154,25 @@ class SwarmDlq(Base):
         DateTime(timezone=True), nullable=False, default=_utcnow
     )
     failed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow
+    )
+
+
+class MissionEvent(Base):
+    """Append-only audit log of mission lifecycle transitions."""
+
+    __tablename__ = "mission_events"
+    __table_args__ = (
+        Index("idx_mission_events_mission_created", "mission_id", "created_at"),
+        Index("idx_mission_events_type", "event_type"),
+        Index("idx_mission_events_actor", "actor"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    mission_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    actor: Mapped[str] = mapped_column(String(16), nullable=False)
+    event_data: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )

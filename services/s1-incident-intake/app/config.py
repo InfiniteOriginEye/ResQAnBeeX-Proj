@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     health_degraded_outbox_age: int = Field(default=60, alias="S1_HEALTH_DEGRADED_OUTBOX_AGE")
     health_degraded_dlq_window: int = Field(default=300, alias="S1_HEALTH_DEGRADED_DLQ_WINDOW")
 
+    # DLQ admin settings (Phase 16)
+    dlq_bulk_max: int = Field(default=200, ge=1, alias="S1_DLQ_BULK_MAX")
+
     # Enrichment settings
     enrichment_rules_path: str = Field(
         default=str(SERVICE_ROOT / "config" / "enrichment_rules.yaml"),

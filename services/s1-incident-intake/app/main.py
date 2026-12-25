@@ -25,6 +25,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.dlq_admin import create_dlq_admin_router
 from app.api.health import router as health_router
 from app.api.webhooks import create_webhooks_router
 from app.config import Settings, get_settings
@@ -211,6 +212,7 @@ def create_app(
 
     app.include_router(health_router)
     app.include_router(create_webhooks_router(app_limiter, settings.rate_limit_ingest))
+    app.include_router(create_dlq_admin_router(app_limiter))
     app.include_router(ws_router)
 
     @app.get("/metrics")
