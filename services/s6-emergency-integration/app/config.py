@@ -126,6 +126,15 @@ class Settings(BaseSettings):
     max_base_distance_km: float = Field(default=50.0, alias="S6_MAX_BASE_DISTANCE_KM")
     max_hazard_distance_km: float = Field(default=10.0, alias="S6_MAX_HAZARD_DISTANCE_KM")
 
+    # Config drift detection (Phase 19)
+    config_drift_enabled: bool = Field(default=True, alias="S6_CONFIG_DRIFT_ENABLED")
+    config_drift_interval_seconds: float = Field(
+        default=300.0, ge=1.0, alias="S6_CONFIG_DRIFT_INTERVAL_SECONDS"
+    )
+    config_drift_grace_seconds: float = Field(
+        default=300.0, ge=0.0, alias="S6_CONFIG_DRIFT_GRACE_SECONDS"
+    )
+
     @property
     def outbox_backoff_seconds(self) -> list[float]:
         return _parse_float_list(self.outbox_backoff_seconds_raw, [1.0, 2.0, 4.0])

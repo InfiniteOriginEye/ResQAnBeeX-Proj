@@ -1,0 +1,21 @@
+rule_files:
+  - ../alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'up{job="s3-swarm-command", instance="s3:8003"}'
+        values: '1 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ResQServiceDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: s3-swarm-command
+              instance: s3:8003
+            exp_annotations:
+              summary: "Service s3-swarm-command is down"
+              description: "s3:8003 (s3-swarm-command) has been unreachable for 2 minutes."

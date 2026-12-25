@@ -38,6 +38,11 @@ class TimeoutSweeperHealth(BaseModel):
     status: str
 
 
+class SpilloverHealth(BaseModel):
+    enabled: bool
+    chains: dict[str, list[str]]
+
+
 class HealthResponse(BaseModel):
     status: str
     db: str
@@ -53,6 +58,7 @@ class HealthResponse(BaseModel):
     missions_in_flight: int
     uptime_seconds: float
     timeout_sweeper: TimeoutSweeperHealth
+    spillover: SpilloverHealth
 
 
 @router.get("/health", response_model=HealthResponse)
@@ -184,4 +190,8 @@ async def health(request: Request) -> HealthResponse:
         missions_in_flight=missions_by_status["assigned"] + missions_by_status["in_progress"],
         uptime_seconds=uptime_seconds,
         timeout_sweeper=TimeoutSweeperHealth(**sweeper_info),
+        spillover=SpilloverHealth(
+            enabled=settings.spillover_enabled,
+            chains=settings.resolved_spillover_chains(),
+        ),
     )

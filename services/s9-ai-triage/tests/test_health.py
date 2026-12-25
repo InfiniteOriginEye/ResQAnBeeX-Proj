@@ -97,3 +97,41 @@ async def test_health_degraded_on_recent_dlq(tmp_path: Path, rules_path: Path):
     assert body["status"] == "degraded"
     assert body["dlq"]["recent"] == 1
     assert body["dlq"]["total"] == 1
+
+
+async def test_health_drift_degradation_after_two_intervals(tmp_path: Path, rules_path: Path):
+    from app.ml.drift import reset_drift_state, set_drift_state_for_test
+
+    reset_drift_state()
+    app = _make_app(tmp_path, rules_path)
+    async with app.router.lifespan_context(app):
+        async with app.state.engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            # Fresh drift (< 2 * 300s) -> stays ok
+            set_drift_state_for_test(
+                drifted=True,
+                first_drift_detected_at=datetime.now(UTC) - timedelta(seconds=120),
+                last_run_at=datetime.now(UTC),
+                last_run_result="drift",
+            )
+            r1 = (await client.get("/health")).json()
+            assert r1["status"] == "ok"
+            assert r1["ml"]["drift"]["drifted"] is True
+
+            # Persistent drift (> 2 * 300s) -> degraded
+            set_drift_state_for_test(
+                drifted=True,
+                first_drift_detected_at=datetime.now(UTC) - timedelta(seconds=700),
+                last_run_at=datetime.now(UTC),
+                last_run_result="drift",
+            )
+            r2 = (await client.get("/health")).json()
+            assert r2["status"] == "degraded"
+
+            # Transient error -> not degraded
+            set_drift_state_for_test(drifted=False, last_run_result="error")
+            r3 = (await client.get("/health")).json()
+            assert r3["status"] == "ok"
+            assert r3["ml"]["drift"]["last_check_result"] == "error"
+    reset_drift_state()

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResQAnBeeX — DLQ Monitor</title>
+  <link rel="stylesheet" href="./dlq-view.css" />
+</head>
+<body>
+  <header class="rq-dlq-header">
+    <div>
+      <h1 class="rq-dlq-title">DLQ Monitor</h1>
+      <p class="rq-dlq-subtitle">Unified dead-letter queue triage across S1, S9, S6, S3, S8, S10, and S4/S5</p>
+    </div>
+    <div class="rq-dlq-actions">
+      <a class="rq-nav-link" href="/shared/map.html" target="_blank" rel="noopener noreferrer">Map View</a>
+      <a class="rq-nav-link" href="/shared/history.html" target="_blank" rel="noopener noreferrer">Mission History</a>
+      <span id="lastRefreshLabel" class="rq-muted">Not loaded</span>
+      <button id="refreshBtn" class="rq-btn rq-btn-primary" type="button">Refresh</button>
+    </div>
+  </header>
+
+  <section class="rq-filter-bar" aria-label="DLQ filters">
+    <div class="rq-filter-group">
+      <label for="filterService">Service</label>
+      <select id="filterService">
+        <option value="all">All services</option>
+        <option value="s1">S1 Incident Intake</option>
+        <option value="s9">S9 AI Triage</option>
+        <option value="s6">S6 Emergency Integration</option>
+        <option value="s3">S3 Swarm Command</option>
+        <option value="s8">S8 Notifications</option>
+        <option value="s10">S10 Analytics</option>
+        <option value="s45">S4/S5 Drone Stack</option>
+      </select>
+    </div>
+    <div class="rq-filter-group">
+      <label for="filterDlqType">DLQ Type</label>
+      <select id="filterDlqType">
+        <option value="all">All types</option>
+        <option value="outbox">outbox</option>
+        <option value="consumer">consumer</option>
+      </select>
+    </div>
+    <div class="rq-filter-group">
+      <label for="filterSince">Since</label>
+      <input id="filterSince" type="datetime-local" />
+    </div>
+    <div class="rq-filter-group">
+      <label for="filterError">Error contains</label>
+      <input id="filterError" type="text" placeholder="Substring match…" />
+    </div>
+    <button id="clearFiltersBtn" class="rq-btn" type="button">Clear</button>
+    <span id="resultCount" class="rq-result-count">0 entries</span>
+  </section>
+
+  <div id="truncatedBanner" class="rq-banner" hidden></div>
+  <div id="toast" class="rq-toast" role="status" aria-live="polite" hidden></div>
+
+  <main class="rq-layout">
+    <aside class="rq-sidebar" aria-label="Service DLQ status">
+      <h2>Services</h2>
+      <ul id="serviceStatusList" class="rq-status-list"></ul>
+    </aside>
+
+    <section class="rq-table-wrap" aria-label="DLQ entries">
+      <table>
+        <thead>
+          <tr>
+            <th>Service</th>
+            <th>DLQ Type</th>
+            <th>Entry ID</th>
+            <th>Failed At</th>
+            <th>Attempts</th>
+            <th>Error</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="dlqTableBody"></tbody>
+      </table>
+      <p id="emptyState" class="rq-empty" hidden>No DLQ entries match the current filters.</p>
+    </section>
+  </main>
+
+  <div id="inspectModal" class="rq-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="inspectTitle">
+    <div class="rq-modal">
+      <div class="rq-modal-header">
+        <h2 id="inspectTitle">DLQ Entry Detail</h2>
+        <button id="inspectCloseBtn" class="rq-btn" type="button">Close</button>
+      </div>
+      <div id="inspectBody" class="rq-modal-body"></div>
+      <div class="rq-modal-footer">
+        <button id="viewFullPayloadBtn" class="rq-btn" type="button" hidden>View full payload</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirmModal" class="rq-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="rq-modal rq-modal-sm">
+      <div class="rq-modal-header">
+        <h2 id="confirmTitle">Confirm Action</h2>
+        <button id="confirmCancelX" class="rq-btn" type="button">Close</button>
+      </div>
+      <div id="confirmBody" class="rq-modal-body"></div>
+      <div class="rq-modal-footer">
+        <button id="confirmCancelBtn" class="rq-btn" type="button">Cancel</button>
+        <button id="confirmProceedBtn" class="rq-btn" type="button">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.DLQ_CONFIG = window.DLQ_CONFIG || {
+      services: {
+        s1:  { name: "S1 Incident Intake",       baseUrl: "http://localhost:18001", apiKey: "dev-key-change-me" },
+        s9:  { name: "S9 AI Triage",             baseUrl: "http://localhost:18009", apiKey: "dev-key-change-me" },
+        s6:  { name: "S6 Emergency Integration", baseUrl: "http://localhost:18006", apiKey: "dev-key-change-me" },
+        s3:  { name: "S3 Swarm Command",         baseUrl: "http://localhost:18003", apiKey: "dev-key-change-me" },
+        s8:  { name: "S8 Notifications",         baseUrl: "http://localhost:18008", apiKey: "dev-key-change-me" },
+        s10: { name: "S10 Analytics",            baseUrl: "http://localhost:18010", apiKey: "dev-key-change-me" },
+        s45: { name: "S4/S5 Drone Stack",        baseUrl: "http://localhost:18004", apiKey: "dev-key-change-me" }
+      },
+      refreshMs: 30000,
+      maxEntriesPerService: 100
+    };
+  </script>
+  <script src="./dlq-view.js"></script>
+</body>
+</html>

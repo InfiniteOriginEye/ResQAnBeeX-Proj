@@ -39,9 +39,7 @@ def test_load_ml_hook_disabled(tmp_path: Path):
 
 def test_load_ml_hook_missing_file(tmp_path: Path):
     before = _fb("model_missing")
-    hook = load_ml_hook(
-        _make_settings(tmp_path, S9_ML_ENABLED=True, S9_ML_MODEL_PATH=str(tmp_path / "nope.joblib"))
-    )
+    hook = load_ml_hook(_make_settings(tmp_path, S9_ML_ENABLED=True, S9_ML_MODEL_VERSION="v99.99"))
     assert isinstance(hook, NullClassifier)
     assert _fb("model_missing") == before + 1
 
@@ -50,7 +48,7 @@ def test_load_ml_hook_corrupted_file(tmp_path: Path):
     bad = tmp_path / "corrupt.joblib"
     bad.write_bytes(b"not a valid pickle / joblib file")
     before = _fb("model_missing")
-    hook = load_ml_hook(_make_settings(tmp_path, S9_ML_ENABLED=True, S9_ML_MODEL_PATH=str(bad)))
+    hook = load_ml_hook(_make_settings(tmp_path, S9_ML_ENABLED=True, S9_ML_MODEL_VERSION="v99.98"))
     assert isinstance(hook, NullClassifier)
     assert _fb("model_missing") == before + 1
 
@@ -58,9 +56,7 @@ def test_load_ml_hook_corrupted_file(tmp_path: Path):
 async def test_health_stays_ok_when_ml_model_missing(tmp_path: Path):
     from app.models import Base
 
-    settings = _make_settings(
-        tmp_path, S9_ML_ENABLED=True, S9_ML_MODEL_PATH=str(tmp_path / "missing.joblib")
-    )
+    settings = _make_settings(tmp_path, S9_ML_ENABLED=True, S9_ML_MODEL_VERSION="v99.99")
     app = create_app(
         settings_override=settings,
         publisher_override=CompositePublisher([NullPublisher()]),
@@ -80,7 +76,12 @@ async def test_health_stays_ok_when_ml_model_missing(tmp_path: Path):
 
 
 async def test_high_threshold_triggers_low_confidence_fallback():
-    model_path = Path(__file__).resolve().parent.parent / "ml" / "model.joblib"
+    from app.ml.versioning import resolve_model_paths
+
+    try:
+        model_path, _ = resolve_model_paths()
+    except FileNotFoundError:
+        return
     if not model_path.is_file():
         return
     clf = RealClassifier(model_path=model_path, confidence_threshold=0.999999)

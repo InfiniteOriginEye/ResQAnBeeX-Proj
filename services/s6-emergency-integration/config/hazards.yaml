@@ -1,4 +1,4 @@
-# Seeded active hazards for S6 Emergency Data Integration.
+# Seeded hazards for S6 Emergency Data Integration (2 legacy + 6 active multi-region hazards).
 hazards:
   - id: "hz-fire-mumbai-01"
     type: fire
@@ -19,3 +19,63 @@ hazards:
     started_at: "2024-12-20T08:00:00Z"
     expected_end_at: "2024-12-21T08:00:00Z"
     description: "Fog advisory"
+
+  - id: "hz-cyclone-chennai-01"
+    type: cyclone
+    latitude: 13.0827
+    longitude: 80.2707
+    radius_km: 15
+    severity: high
+    started_at: "2026-12-25T00:00:00Z"
+    expected_end_at: "2027-12-31T23:59:59Z"
+    description: "Cyclone warning — Bay of Bengal coastal belt"
+
+  - id: "hz-cyclone-chennai-02"
+    type: cyclone
+    latitude: 13.0827
+    longitude: 80.2707
+    radius_km: 8
+    severity: medium
+    started_at: "2026-12-25T00:00:00Z"
+    expected_end_at: "2027-12-31T23:59:59Z"
+    description: "Overlapping cyclone storm-surge advisory — Chennai coast"
+
+  - id: "hz-urban-flood-kolkata-01"
+    type: urban_flooding
+    latitude: 22.5726
+    longitude: 88.3639
+    radius_km: 8
+    severity: medium
+    started_at: "2026-12-25T00:00:00Z"
+    expected_end_at: "2027-12-31T23:59:59Z"
+    description: "Monsoon waterlogging — central Kolkata"
+
+  - id: "hz-traffic-bengaluru-01"
+    type: traffic_incident
+    latitude: 12.9716
+    longitude: 77.5946
+    radius_km: 3
+    severity: low
+    started_at: "2026-12-25T00:00:00Z"
+    expected_end_at: "2027-12-31T23:59:59Z"
+    description: "High-traffic zone — major arterial"
+
+  - id: "hz-heat-hyderabad-01"
+    type: heatwave
+    latitude: 17.3850
+    longitude: 78.4867
+    radius_km: 20
+    severity: medium
+    started_at: "2026-12-25T00:00:00Z"
+    expected_end_at: "2027-12-31T23:59:59Z"
+    description: "Extreme heat advisory"
+
+  - id: "hz-industrial-pune-01"
+    type: industrial_fire
+    latitude: 18.5204
+    longitude: 73.8567
+    radius_km: 5
+    severity: high
+    started_at: "2026-12-25T00:00:00Z"
+    expected_end_at: "2027-12-31T23:59:59Z"
+    description: "Industrial fire — MIDC zone"

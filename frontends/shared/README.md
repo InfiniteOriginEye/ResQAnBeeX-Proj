@@ -93,3 +93,22 @@ Standalone zero-build mission history page served at `http://localhost:8000/shar
 - **Config (`window.HISTORY_CONFIG`):** `s3ApiBase` (`http://localhost:18003`), `s6ApiBase` (`http://localhost:18006`), `s1ApiBase` (`http://localhost:18001`), `refreshMs` (`30000`), `mapUrl` (`/shared/map.html`), `maxMissions` (`500`).
 - **Known limitations:** No WebSocket live updates (30s polling/manual refresh), no timeline scrubber/playback, mission events only (no cross-service timeline), no CSV/JSON export, no mission comparison view.
 - **Smoke test:** `node frontends/shared/scripts/history-smoke.mjs` (includes static zero-`innerHTML` and positive `textContent` checks).
+
+## DLQ Monitor (`dlq.html`)
+
+Unified dead-letter queue triage dashboard served at `http://localhost:8000/shared/dlq.html` (linked as **DLQ Monitor** from `seoc-duty` and `pol-112`).
+
+- **Features:** Queries all 7 services (`s1`, `s9`, `s6`, `s3`, `s8`, `s10`, `s45`) via `/api/v1/admin/dlq` using `Promise.allSettled`, sidebar health/counts, client-side filtering (service, DLQ type, since, error substring) persisted in `localStorage["dlq_filters_v1"]`, inspect modal with full-payload fetch (`?include_payload=true`), confirmed replay/delete actions (`X-API-Key` from `window.DLQ_CONFIG`), and 30s auto-refresh.
+- **Config (`window.DLQ_CONFIG`):** `services` map (`name`, `baseUrl`, `apiKey`), `refreshMs` (`30000`), `maxEntriesPerService` (`100`).
+- **Known limitations:** No real-time WebSocket updates (30s polling/manual refresh), no bulk-replay UI (`scripts/dlq_cli.py` remains the bulk-replay path), no Alertmanager/Grafana assets.
+- **Smoke test:** `node frontends/shared/scripts/dlq-smoke.mjs` (includes static zero-`innerHTML`, positive `textContent`, and zero-`eval(` checks).
+
+## Analytics Dashboard (`analytics.html`)
+
+Standalone zero-build dashboard served at `http://localhost:8000/shared/analytics.html` (linked as **Analytics** from `seoc-duty` and `pol-112`).
+
+- **Config (`window.ANALYTICS_CONFIG`):** `s10BaseUrl` (`http://localhost:18010`), `s10ApiKey` (`dev-key-change-me`), `s1BaseUrl` (`http://localhost:18001`), `s3BaseUrl` (`http://localhost:18003`), `refreshMs` (`60000`), `defaultTimeRange` (`7d`).
+- **6 Panels:** Summary cards, Incidents Timeline (stacked bar by severity), Missions by Status (stacked bar), Triage Agreement (doughnut), SLA Metrics (4 stat cards), Base Utilization table with inline bars (`<50%` green, `50-80%` amber, `>80%` red).
+- **Chart.js CDN + Fallback:** Uses `chart.js@4.4.0` from jsDelivr; automatically falls back to plain HTML tables if offline.
+- **Controls:** Time range selector (`1h | 24h | 7d | 30d`, persisted in `localStorage["analytics_time_range_v1"]`), manual refresh, **Refresh rollups** button (`POST /api/v1/admin/rollup/refresh` with `X-API-Key`), and 60s auto-refresh.
+- **Smoke test:** `node frontends/shared/scripts/analytics-smoke.mjs` (includes static zero-`innerHTML`, positive `textContent`, and zero-`eval(` checks).

@@ -1,7 +1,70 @@
-# Comprehensive happy-path seed inventory for S6 smoke tests.
+# Comprehensive happy-path seed inventory for S6 across 7 Indian cities.
 # Equipment subtypes match the exact deduplicated union of all 19 rules in
-# services/s9-ai-triage/config/triage_rules.yaml (20 subtypes, qty >= 8 each).
+# services/s9-ai-triage/config/triage_rules.yaml (20 subtypes).
+# Mirrors services/s3-swarm-command/config/bases.yaml verbatim (1,300 total units).
 bases:
+  - id: "base-bengaluru-01"
+    name: "Bengaluru Central Emergency Base"
+    latitude: 12.9716
+    longitude: 77.5946
+    resources:
+      - { type: drone, subtype: quadcopter, quantity: 10, availability: available }
+      - { type: drone, subtype: heavy_lift, quantity: 4, availability: available }
+      - { type: personnel, subtype: medic, quantity: 20, availability: available }
+      - { type: personnel, subtype: rescue_worker, quantity: 10, availability: available }
+      - { type: personnel, subtype: hazmat, quantity: 5, availability: available }
+      - { type: equipment, subtype: barrier_kit, quantity: 8, availability: available }
+      - { type: equipment, subtype: boat, quantity: 8, availability: available }
+      - { type: equipment, subtype: breathing_apparatus, quantity: 8, availability: available }
+      - { type: equipment, subtype: chainsaw, quantity: 8, availability: available }
+      - { type: equipment, subtype: comms_unit, quantity: 8, availability: available }
+      - { type: equipment, subtype: decon_unit, quantity: 8, availability: available }
+      - { type: equipment, subtype: defibrillator, quantity: 8, availability: available }
+      - { type: equipment, subtype: fire_tender, quantity: 8, availability: available }
+      - { type: equipment, subtype: gas_detector, quantity: 8, availability: available }
+      - { type: equipment, subtype: generator, quantity: 8, availability: available }
+      - { type: equipment, subtype: hazmat_suit, quantity: 8, availability: available }
+      - { type: equipment, subtype: heavy_rescue, quantity: 8, availability: available }
+      - { type: equipment, subtype: hydraulic_cutter, quantity: 8, availability: available }
+      - { type: equipment, subtype: life_jacket, quantity: 8, availability: available }
+      - { type: equipment, subtype: lighting_rig, quantity: 8, availability: available }
+      - { type: equipment, subtype: medical_kit, quantity: 20, availability: available }
+      - { type: equipment, subtype: siren_unit, quantity: 8, availability: available }
+      - { type: equipment, subtype: thermal_camera, quantity: 8, availability: available }
+      - { type: equipment, subtype: triage_tent, quantity: 8, availability: available }
+      - { type: equipment, subtype: water_pump, quantity: 8, availability: available }
+
+  - id: "base-chennai-01"
+    name: "Chennai Central Emergency Base"
+    latitude: 13.0827
+    longitude: 80.2707
+    resources:
+      - { type: drone, subtype: quadcopter, quantity: 8, availability: available }
+      - { type: drone, subtype: heavy_lift, quantity: 3, availability: available }
+      - { type: personnel, subtype: medic, quantity: 15, availability: available }
+      - { type: personnel, subtype: rescue_worker, quantity: 8, availability: available }
+      - { type: personnel, subtype: hazmat, quantity: 4, availability: available }
+      - { type: equipment, subtype: barrier_kit, quantity: 6, availability: available }
+      - { type: equipment, subtype: boat, quantity: 6, availability: available }
+      - { type: equipment, subtype: breathing_apparatus, quantity: 6, availability: available }
+      - { type: equipment, subtype: chainsaw, quantity: 6, availability: available }
+      - { type: equipment, subtype: comms_unit, quantity: 6, availability: available }
+      - { type: equipment, subtype: decon_unit, quantity: 6, availability: available }
+      - { type: equipment, subtype: defibrillator, quantity: 6, availability: available }
+      - { type: equipment, subtype: fire_tender, quantity: 6, availability: available }
+      - { type: equipment, subtype: gas_detector, quantity: 6, availability: available }
+      - { type: equipment, subtype: generator, quantity: 6, availability: available }
+      - { type: equipment, subtype: hazmat_suit, quantity: 6, availability: available }
+      - { type: equipment, subtype: heavy_rescue, quantity: 6, availability: available }
+      - { type: equipment, subtype: hydraulic_cutter, quantity: 6, availability: available }
+      - { type: equipment, subtype: life_jacket, quantity: 6, availability: available }
+      - { type: equipment, subtype: lighting_rig, quantity: 6, availability: available }
+      - { type: equipment, subtype: medical_kit, quantity: 15, availability: available }
+      - { type: equipment, subtype: siren_unit, quantity: 6, availability: available }
+      - { type: equipment, subtype: thermal_camera, quantity: 6, availability: available }
+      - { type: equipment, subtype: triage_tent, quantity: 6, availability: available }
+      - { type: equipment, subtype: water_pump, quantity: 6, availability: available }
+
   - id: "base-delhi-01"
     name: "Delhi Central Emergency Base"
     latitude: 28.6139
@@ -33,6 +96,68 @@ bases:
       - { type: equipment, subtype: triage_tent, quantity: 8, availability: available }
       - { type: equipment, subtype: water_pump, quantity: 8, availability: available }
 
+  - id: "base-hyderabad-01"
+    name: "Hyderabad Central Emergency Base"
+    latitude: 17.3850
+    longitude: 78.4867
+    resources:
+      - { type: drone, subtype: quadcopter, quantity: 8, availability: available }
+      - { type: drone, subtype: heavy_lift, quantity: 3, availability: available }
+      - { type: personnel, subtype: medic, quantity: 15, availability: available }
+      - { type: personnel, subtype: rescue_worker, quantity: 8, availability: available }
+      - { type: personnel, subtype: hazmat, quantity: 4, availability: available }
+      - { type: equipment, subtype: barrier_kit, quantity: 6, availability: available }
+      - { type: equipment, subtype: boat, quantity: 6, availability: available }
+      - { type: equipment, subtype: breathing_apparatus, quantity: 6, availability: available }
+      - { type: equipment, subtype: chainsaw, quantity: 6, availability: available }
+      - { type: equipment, subtype: comms_unit, quantity: 6, availability: available }
+      - { type: equipment, subtype: decon_unit, quantity: 6, availability: available }
+      - { type: equipment, subtype: defibrillator, quantity: 6, availability: available }
+      - { type: equipment, subtype: fire_tender, quantity: 6, availability: available }
+      - { type: equipment, subtype: gas_detector, quantity: 6, availability: available }
+      - { type: equipment, subtype: generator, quantity: 6, availability: available }
+      - { type: equipment, subtype: hazmat_suit, quantity: 6, availability: available }
+      - { type: equipment, subtype: heavy_rescue, quantity: 6, availability: available }
+      - { type: equipment, subtype: hydraulic_cutter, quantity: 6, availability: available }
+      - { type: equipment, subtype: life_jacket, quantity: 6, availability: available }
+      - { type: equipment, subtype: lighting_rig, quantity: 6, availability: available }
+      - { type: equipment, subtype: medical_kit, quantity: 15, availability: available }
+      - { type: equipment, subtype: siren_unit, quantity: 6, availability: available }
+      - { type: equipment, subtype: thermal_camera, quantity: 6, availability: available }
+      - { type: equipment, subtype: triage_tent, quantity: 6, availability: available }
+      - { type: equipment, subtype: water_pump, quantity: 6, availability: available }
+
+  - id: "base-kolkata-01"
+    name: "Kolkata Central Emergency Base"
+    latitude: 22.5726
+    longitude: 88.3639
+    resources:
+      - { type: drone, subtype: quadcopter, quantity: 8, availability: available }
+      - { type: drone, subtype: heavy_lift, quantity: 3, availability: available }
+      - { type: personnel, subtype: medic, quantity: 15, availability: available }
+      - { type: personnel, subtype: rescue_worker, quantity: 8, availability: available }
+      - { type: personnel, subtype: hazmat, quantity: 4, availability: available }
+      - { type: equipment, subtype: barrier_kit, quantity: 6, availability: available }
+      - { type: equipment, subtype: boat, quantity: 6, availability: available }
+      - { type: equipment, subtype: breathing_apparatus, quantity: 6, availability: available }
+      - { type: equipment, subtype: chainsaw, quantity: 6, availability: available }
+      - { type: equipment, subtype: comms_unit, quantity: 6, availability: available }
+      - { type: equipment, subtype: decon_unit, quantity: 6, availability: available }
+      - { type: equipment, subtype: defibrillator, quantity: 6, availability: available }
+      - { type: equipment, subtype: fire_tender, quantity: 6, availability: available }
+      - { type: equipment, subtype: gas_detector, quantity: 6, availability: available }
+      - { type: equipment, subtype: generator, quantity: 6, availability: available }
+      - { type: equipment, subtype: hazmat_suit, quantity: 6, availability: available }
+      - { type: equipment, subtype: heavy_rescue, quantity: 6, availability: available }
+      - { type: equipment, subtype: hydraulic_cutter, quantity: 6, availability: available }
+      - { type: equipment, subtype: life_jacket, quantity: 6, availability: available }
+      - { type: equipment, subtype: lighting_rig, quantity: 6, availability: available }
+      - { type: equipment, subtype: medical_kit, quantity: 15, availability: available }
+      - { type: equipment, subtype: siren_unit, quantity: 6, availability: available }
+      - { type: equipment, subtype: thermal_camera, quantity: 6, availability: available }
+      - { type: equipment, subtype: triage_tent, quantity: 6, availability: available }
+      - { type: equipment, subtype: water_pump, quantity: 6, availability: available }
+
   - id: "base-mumbai-01"
     name: "Mumbai Central Emergency Base"
     latitude: 19.0760
@@ -63,3 +188,34 @@ bases:
       - { type: equipment, subtype: thermal_camera, quantity: 8, availability: available }
       - { type: equipment, subtype: triage_tent, quantity: 8, availability: available }
       - { type: equipment, subtype: water_pump, quantity: 8, availability: available }
+
+  - id: "base-pune-01"
+    name: "Pune Central Emergency Base"
+    latitude: 18.5204
+    longitude: 73.8567
+    resources:
+      - { type: drone, subtype: quadcopter, quantity: 6, availability: available }
+      - { type: drone, subtype: heavy_lift, quantity: 2, availability: available }
+      - { type: personnel, subtype: medic, quantity: 12, availability: available }
+      - { type: personnel, subtype: rescue_worker, quantity: 6, availability: available }
+      - { type: personnel, subtype: hazmat, quantity: 3, availability: available }
+      - { type: equipment, subtype: barrier_kit, quantity: 5, availability: available }
+      - { type: equipment, subtype: boat, quantity: 5, availability: available }
+      - { type: equipment, subtype: breathing_apparatus, quantity: 5, availability: available }
+      - { type: equipment, subtype: chainsaw, quantity: 5, availability: available }
+      - { type: equipment, subtype: comms_unit, quantity: 5, availability: available }
+      - { type: equipment, subtype: decon_unit, quantity: 5, availability: available }
+      - { type: equipment, subtype: defibrillator, quantity: 5, availability: available }
+      - { type: equipment, subtype: fire_tender, quantity: 5, availability: available }
+      - { type: equipment, subtype: gas_detector, quantity: 5, availability: available }
+      - { type: equipment, subtype: generator, quantity: 5, availability: available }
+      - { type: equipment, subtype: hazmat_suit, quantity: 5, availability: available }
+      - { type: equipment, subtype: heavy_rescue, quantity: 5, availability: available }
+      - { type: equipment, subtype: hydraulic_cutter, quantity: 5, availability: available }
+      - { type: equipment, subtype: life_jacket, quantity: 5, availability: available }
+      - { type: equipment, subtype: lighting_rig, quantity: 5, availability: available }
+      - { type: equipment, subtype: medical_kit, quantity: 12, availability: available }
+      - { type: equipment, subtype: siren_unit, quantity: 5, availability: available }
+      - { type: equipment, subtype: thermal_camera, quantity: 5, availability: available }
+      - { type: equipment, subtype: triage_tent, quantity: 5, availability: available }
+      - { type: equipment, subtype: water_pump, quantity: 5, availability: available }

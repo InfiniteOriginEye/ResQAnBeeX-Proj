@@ -1,6 +1,74 @@
 # Fleet bases and capacities mirroring services/s6-emergency-integration/config/resources.yaml
-# verbatim (2 bases: 14 drones, 35 personnel, 172 equipment per base = 442 total units).
+# verbatim (7 bases sorted by id = 1,300 total units).
 bases:
+  - id: "base-bengaluru-01"
+    name: "Bengaluru Central Emergency Base"
+    latitude: 12.9716
+    longitude: 77.5946
+    fleet:
+      drone:
+        quadcopter: 10
+        heavy_lift: 4
+      personnel:
+        medic: 20
+        rescue_worker: 10
+        hazmat: 5
+      equipment:
+        barrier_kit: 8
+        boat: 8
+        breathing_apparatus: 8
+        chainsaw: 8
+        comms_unit: 8
+        decon_unit: 8
+        defibrillator: 8
+        fire_tender: 8
+        gas_detector: 8
+        generator: 8
+        hazmat_suit: 8
+        heavy_rescue: 8
+        hydraulic_cutter: 8
+        life_jacket: 8
+        lighting_rig: 8
+        medical_kit: 20
+        siren_unit: 8
+        thermal_camera: 8
+        triage_tent: 8
+        water_pump: 8
+
+  - id: "base-chennai-01"
+    name: "Chennai Central Emergency Base"
+    latitude: 13.0827
+    longitude: 80.2707
+    fleet:
+      drone:
+        quadcopter: 8
+        heavy_lift: 3
+      personnel:
+        medic: 15
+        rescue_worker: 8
+        hazmat: 4
+      equipment:
+        barrier_kit: 6
+        boat: 6
+        breathing_apparatus: 6
+        chainsaw: 6
+        comms_unit: 6
+        decon_unit: 6
+        defibrillator: 6
+        fire_tender: 6
+        gas_detector: 6
+        generator: 6
+        hazmat_suit: 6
+        heavy_rescue: 6
+        hydraulic_cutter: 6
+        life_jacket: 6
+        lighting_rig: 6
+        medical_kit: 15
+        siren_unit: 6
+        thermal_camera: 6
+        triage_tent: 6
+        water_pump: 6
+
   - id: "base-delhi-01"
     name: "Delhi Central Emergency Base"
     latitude: 28.6139
@@ -35,6 +103,74 @@ bases:
         triage_tent: 8
         water_pump: 8
 
+  - id: "base-hyderabad-01"
+    name: "Hyderabad Central Emergency Base"
+    latitude: 17.3850
+    longitude: 78.4867
+    fleet:
+      drone:
+        quadcopter: 8
+        heavy_lift: 3
+      personnel:
+        medic: 15
+        rescue_worker: 8
+        hazmat: 4
+      equipment:
+        barrier_kit: 6
+        boat: 6
+        breathing_apparatus: 6
+        chainsaw: 6
+        comms_unit: 6
+        decon_unit: 6
+        defibrillator: 6
+        fire_tender: 6
+        gas_detector: 6
+        generator: 6
+        hazmat_suit: 6
+        heavy_rescue: 6
+        hydraulic_cutter: 6
+        life_jacket: 6
+        lighting_rig: 6
+        medical_kit: 15
+        siren_unit: 6
+        thermal_camera: 6
+        triage_tent: 6
+        water_pump: 6
+
+  - id: "base-kolkata-01"
+    name: "Kolkata Central Emergency Base"
+    latitude: 22.5726
+    longitude: 88.3639
+    fleet:
+      drone:
+        quadcopter: 8
+        heavy_lift: 3
+      personnel:
+        medic: 15
+        rescue_worker: 8
+        hazmat: 4
+      equipment:
+        barrier_kit: 6
+        boat: 6
+        breathing_apparatus: 6
+        chainsaw: 6
+        comms_unit: 6
+        decon_unit: 6
+        defibrillator: 6
+        fire_tender: 6
+        gas_detector: 6
+        generator: 6
+        hazmat_suit: 6
+        heavy_rescue: 6
+        hydraulic_cutter: 6
+        life_jacket: 6
+        lighting_rig: 6
+        medical_kit: 15
+        siren_unit: 6
+        thermal_camera: 6
+        triage_tent: 6
+        water_pump: 6
+
   - id: "base-mumbai-01"
     name: "Mumbai Central Emergency Base"
     latitude: 19.0760
@@ -68,3 +204,37 @@ bases:
         thermal_camera: 8
         triage_tent: 8
         water_pump: 8
+
+  - id: "base-pune-01"
+    name: "Pune Central Emergency Base"
+    latitude: 18.5204
+    longitude: 73.8567
+    fleet:
+      drone:
+        quadcopter: 6
+        heavy_lift: 2
+      personnel:
+        medic: 12
+        rescue_worker: 6
+        hazmat: 3
+      equipment:
+        barrier_kit: 5
+        boat: 5
+        breathing_apparatus: 5
+        chainsaw: 5
+        comms_unit: 5
+        decon_unit: 5
+        defibrillator: 5
+        fire_tender: 5
+        gas_detector: 5
+        generator: 5
+        hazmat_suit: 5
+        heavy_rescue: 5
+        hydraulic_cutter: 5
+        life_jacket: 5
+        lighting_rig: 5
+        medical_kit: 12
+        siren_unit: 5
+        thermal_camera: 5
+        triage_tent: 5
+        water_pump: 5

@@ -1,0 +1,144 @@
+groups:
+  - name: resqanbeex_critical
+    interval: 30s
+    rules:
+      - alert: ResQServiceDown
+        expr: up{job=~"s1-incident-intake|s9-ai-triage|s6-emergency-integration|s3-swarm-command|s8-notifications|s10-analytics|s4s5-drone-stack"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service {{ $labels.job }} is down"
+          description: "{{ $labels.instance }} ({{ $labels.job }}) has been unreachable for 2 minutes."
+
+      - alert: ResQDlqGrowing
+        expr: sum by (job) (increase({__name__=~"s(1|9|6|3|8)_dlq_depth"}[15m])) > 5
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "DLQ is growing rapidly in {{ $labels.job }}"
+          description: "{{ $value }} new DLQ entries over 15 minutes for {{ $labels.job }}. Investigate immediately."
+
+      - alert: ResQConfigDriftStuck
+        expr: s6_config_drift_detected == 1 and s6_config_drift_items_gauge > 0
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Config drift persists in S6 for over 15 minutes"
+          description: "S3 vs S6 static capacity mismatch detected ({{ $value }} drifted items) and not resolved."
+
+      - alert: ResQWebhookDeliveryFailures
+        expr: rate(s8_deliveries_failed_total[10m]) > 0.5
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "S8 webhook delivery failures in progress"
+          description: "S8 webhook delivery failure rate {{ $value }} per second over 10m."
+
+      - alert: ResQSweeperStale
+        expr: (time() - s3_timeout_sweeper_last_run_timestamp) > 300
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "S3 timeout sweeper is stale"
+          description: "S3 timeout sweeper last ran {{ $value }}s ago — auto-timeout is not progressing."
+
+      - alert: ResQMLDriftDetected
+        expr: s9_ml_drift_detected == 1
+        for: 30m
+        labels:
+          severity: critical
+        annotations:
+          summary: "S9 ML prediction drift detected"
+          description: "ML predictions have drifted from training baseline for 30+ minutes. Consider retraining via scripts/ml_retrain.py."
+
+  - name: resqanbeex_warning
+    interval: 60s
+    rules:
+      - alert: ResQDlqNonZero
+        expr: sum by (job) ({__name__=~"s(1|9|6|3|8)_dlq_depth"}) > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "DLQ has entries in {{ $labels.job }}"
+          description: "{{ $value }} entries in DLQ for {{ $labels.job }} for at least 15 minutes."
+
+      - alert: ResQOutboxBacklog
+        expr: sum by (job) ({__name__=~"s(1|9|6|3)_outbox_pending"}) > 20
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Outbox backlog in {{ $labels.job }}"
+          description: "{{ $value }} pending outbox rows for 10 minutes in {{ $labels.job }}."
+
+      - alert: ResQRollupRefreshStale
+        expr: (time() - s10_rollup_last_refresh_timestamp) > 900
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "S10 rollup refresh is stale"
+          description: "S10 rollups have not refreshed in {{ $value }}s."
+
+      - alert: ResQDroneStackActiveMissionBacklog
+        expr: s45_active_missions > 10
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "S4/S5 active missions accumulating"
+          description: "{{ $value }} active missions for 30 minutes. Possible auto-complete failure."
+
+      - alert: ResQMLFallbackRate
+        expr: rate(s9_ml_fallback_total[30m]) > 1
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "S9 ML fallback rate high"
+          description: "ML fallback rate {{ $value }}/s over 30m — ML model or confidence may be degraded."
+
+      - alert: ResQSpilloverSaturation
+        expr: rate(s3_reservations_spillover_total[30m]) > 10
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Fleet spillover activity high"
+          description: "Primary subtypes are exhausted ({{ $value }}/s spillover over 30m). Consider adding primary fleet capacity."
+
+      - alert: ResQMLConfidenceDrop
+        expr: (s9_ml_confidence_mean_baseline - s9_ml_confidence_mean_24h) / s9_ml_confidence_mean_baseline > 0.15
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "S9 ML confidence dropped 15%+ below baseline"
+          description: "Current 24h confidence mean {{ $value | humanizePercentage }} below baseline. Investigate recent predictions."
+
+  - name: resqanbeex_info
+    interval: 5m
+    rules:
+      - alert: ResQMissionRejected
+        expr: increase(s3_mission_rejected_reason_total[1h]) > 3
+        for: 1h
+        labels:
+          severity: info
+        annotations:
+          summary: "Multiple mission rejections in the last hour"
+          description: "{{ $value }} missions rejected due to {{ $labels.reason }}."
+
+      - alert: ResQBootstrapCompletedAfterRetries
+        expr: increase(s6_fleet_sync_runs_total{result="ok",phase="bootstrap"}[1h]) > 1
+        for: 1h
+        labels:
+          severity: info
+        annotations:
+          summary: "S6 bootstrap required retries"
+          description: "Bootstrap completed {{ $value }} times in 1h. Investigate S3 reachability or restarts."

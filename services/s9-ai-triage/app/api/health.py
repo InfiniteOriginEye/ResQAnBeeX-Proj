@@ -6,6 +6,8 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 from sqlalchemy import func, select, text
 
+from app.ml.drift import get_drift_health
+from app.ml.versioning import list_available_versions
 from app.models import TriageDlq, TriageOutbox
 
 router = APIRouter()
@@ -26,12 +28,25 @@ class ConsumersHealth(BaseModel):
     nats: str
 
 
+class DriftHealth(BaseModel):
+    enabled: bool
+    last_checked_at: str | None
+    last_check_result: str | None
+    drifted: bool
+    distribution: dict[str, float]
+    confidence_mean: float | None
+    baseline_distribution: dict[str, float]
+    baseline_confidence_mean: float | None
+
+
 class MlHealth(BaseModel):
     enabled: bool
     model_loaded: bool
     model_version: str | None
     model_accuracy: float | None
     confidence_threshold: float | None
+    versions_available: int = 0
+    drift: DriftHealth | None = None
 
 
 class HealthResponse(BaseModel):
@@ -115,6 +130,10 @@ async def health(request: Request) -> HealthResponse:
         overall = "degraded"
 
     ml_hook = getattr(request.app.state, "ml_hook", None)
+    drift_dict, drift_degraded = get_drift_health(settings, now)
+    if drift_degraded:
+        overall = "degraded"
+    versions_available = len(list_available_versions())
     ml_health = MlHealth(
         enabled=bool(settings.ml_enabled),
         model_loaded=bool(getattr(ml_hook, "model_loaded", False)),
@@ -125,6 +144,8 @@ async def health(request: Request) -> HealthResponse:
             if ml_hook is not None
             else settings.ml_confidence_threshold
         ),
+        versions_available=versions_available,
+        drift=DriftHealth(**drift_dict),
     )
 
     return HealthResponse(

@@ -46,6 +46,7 @@ class TriageResultOut(BaseModel):
     suggested_assets: list[str]
     triage_method: Literal["rules", "ml", "hybrid"]
     rule_matched: str
+    ml_confidence: float | None = None
     triaged_at: datetime
 
 

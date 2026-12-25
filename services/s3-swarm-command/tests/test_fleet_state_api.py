@@ -31,7 +31,15 @@ async def test_fleet_state_empty_db_all_bases_zero(api_client: AsyncClient):
     assert parsed_ts.tzinfo is not None
 
     ids = [b["base_id"] for b in body["bases"]]
-    assert ids == ["base-delhi-01", "base-mumbai-01"]
+    assert ids == [
+        "base-bengaluru-01",
+        "base-chennai-01",
+        "base-delhi-01",
+        "base-hyderabad-01",
+        "base-kolkata-01",
+        "base-mumbai-01",
+        "base-pune-01",
+    ]
     for base in body["bases"]:
         assert set(base.keys()) == {"base_id", "reserved_by_subtype"}
         assert "drone:quadcopter" in base["reserved_by_subtype"]

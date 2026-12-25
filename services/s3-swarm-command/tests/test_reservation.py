@@ -192,8 +192,8 @@ async def test_release_allows_index_reuse(db_session_factory, small_registry):
     assert second[0].unit_index == 1
 
 
-async def test_strict_primary_does_not_spillover(db_session_factory):
-    """Intentional Phase 6 policy: drones MUST NOT spill over from quadcopter to heavy_lift."""
+async def test_strict_primary_does_not_spillover_when_disabled(db_session_factory):
+    """Phase 18 policy reversal: strict-primary holds when S3_SPILLOVER_ENABLED=false."""
     _, factory = db_session_factory
     reg = FleetRegistry(
         {
@@ -219,18 +219,38 @@ async def test_strict_primary_does_not_spillover(db_session_factory):
     assert len(allocs) == 1
     assert allocs[0].unit_subtype == "quadcopter" and allocs[0].count == 6
 
-    async with factory() as session:
-        with pytest.raises(FleetExhausted, match="quadcopter.*4 available"):
-            await reserve_units(
-                session,
-                reg,
-                mission_id=uuid.uuid4(),
-                base_id="base-delhi-01",
-                unit_type="drone",
-                unit_subtype="quadcopter",
-                count=6,
+    inc_id = uuid.uuid4()
+    dispatch = DispatchReadyIn(
+        id=uuid.uuid4(),
+        incident_id=inc_id,
+        triage_result_id=uuid.uuid4(),
+        nearest_base="base-delhi-01",
+        distance_km=5.0,
+        recommended_assets=RecommendedAssetsIn(drones=6, personnel=0, equipment=[]),
+    )
+    s1 = FakeS1Client(
+        {
+            str(inc_id): IncidentIn(
+                id=inc_id,
+                latitude=28.6139,
+                longitude=77.2090,
+                incident_type="flood",
+                severity="high",
             )
-        await session.rollback()
+        }
+    )
+    async with factory() as session:
+        mission = await process_dispatch_ready(
+            dispatch,
+            session,
+            s1_client=s1,
+            registry=reg,
+            planner=MissionPlanner(),
+            spillover_enabled=False,
+        )
+    assert mission is not None
+    assert mission.status == "rejected"
+    assert mission.outcome_reason == "insufficient_fleet_capacity"
 
     async with factory() as check_sess:
         assert await check_sess.scalar(select(func.count(DroneReservation.id))) == 0

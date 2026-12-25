@@ -1,11 +1,15 @@
 """Application configuration loaded via Pydantic Settings (`S3_*` namespace)."""
 
+import json
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+import structlog
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+logger = structlog.get_logger(__name__)
 
 SERVICE_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_S6_RESOURCES_PATH = (
@@ -159,6 +163,87 @@ class Settings(BaseSettings):
         alias="S3_MAX_EXTEND_MINUTES",
     )
     dlq_bulk_max: int = Field(default=200, ge=1, alias="S3_DLQ_BULK_MAX")
+
+    # Fleet spillover policy (Phase 18)
+    spillover_enabled: bool = Field(default=True, alias="S3_SPILLOVER_ENABLED")
+    spillover_chains_raw: str = Field(
+        default=(
+            '{"drone": ["quadcopter", "heavy_lift"], '
+            '"personnel": ["medic", "rescue_worker", "hazmat"]}'
+        ),
+        alias="S3_SPILLOVER_CHAINS",
+    )
+    spillover_max_chain_length: int = Field(
+        default=5,
+        ge=1,
+        alias="S3_SPILLOVER_MAX_CHAIN_LENGTH",
+    )
+
+    def resolved_spillover_chains(self) -> dict[str, list[str]]:
+        """Parse and validate S3_SPILLOVER_CHAINS JSON against max length & primary subtypes."""
+        try:
+            raw = json.loads(self.spillover_chains_raw)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Invalid S3_SPILLOVER_CHAINS JSON: {exc}") from exc
+        if not isinstance(raw, dict):
+            raise ValueError("S3_SPILLOVER_CHAINS must be a JSON object mapping unit_type to list")
+
+        chains: dict[str, list[str]] = {}
+        for unit_type, subtypes in raw.items():
+            ut = str(unit_type).strip().lower()
+            if not isinstance(subtypes, list) or not all(
+                isinstance(s, str) and s.strip() for s in subtypes
+            ):
+                raise ValueError(
+                    f"S3_SPILLOVER_CHAINS['{ut}'] must be a list of non-empty subtype strings"
+                )
+            cleaned = [s.strip() for s in subtypes]
+            if len(cleaned) > self.spillover_max_chain_length:
+                raise ValueError(
+                    f"Spillover chain for '{ut}' exceeds S3_SPILLOVER_MAX_CHAIN_LENGTH="
+                    f"{self.spillover_max_chain_length} (got {len(cleaned)})"
+                )
+            chains[ut] = cleaned
+
+        # Enforce consistency with S3_PRIMARY_*_SUBTYPE when chains are explicitly configured
+        if "drone" in chains and chains["drone"]:
+            if chains["drone"][0] != self.primary_drone_subtype:
+                raise ValueError(
+                    f"S3_SPILLOVER_CHAINS['drone'][0] ('{chains['drone'][0]}') must match "
+                    f"S3_PRIMARY_DRONE_SUBTYPE ('{self.primary_drone_subtype}')"
+                )
+        else:
+            chains["drone"] = [self.primary_drone_subtype]
+
+        if "personnel" in chains and chains["personnel"]:
+            if chains["personnel"][0] != self.primary_personnel_subtype:
+                raise ValueError(
+                    f"S3_SPILLOVER_CHAINS['personnel'][0] ('{chains['personnel'][0]}') must match "
+                    f"S3_PRIMARY_PERSONNEL_SUBTYPE ('{self.primary_personnel_subtype}')"
+                )
+        else:
+            chains["personnel"] = [self.primary_personnel_subtype]
+
+        return chains
+
+    def validate_spillover_against_registry(self, registry) -> dict[str, list[str]]:
+        """Validate spillover chains at startup; warn on missing subtypes across all bases."""
+        chains = self.resolved_spillover_chains()
+        known_types: set[str] = {"drone", "personnel", "equipment"}
+        for base in registry.bases:
+            known_types.update(base.fleet.keys())
+
+        for ut, subtypes in chains.items():
+            if ut not in known_types:
+                logger.warning("s3.spillover.unknown_unit_type", unit_type=ut)
+            for sub in subtypes:
+                if not any(registry.has_subtype(b.id, ut, sub) for b in registry.bases):
+                    logger.warning(
+                        "s3.spillover.subtype_missing_in_all_bases",
+                        unit_type=ut,
+                        unit_subtype=sub,
+                    )
+        return chains
 
     @property
     def outbox_backoff_seconds(self) -> list[float]:

@@ -4,7 +4,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, Index, Integer, String, Text, UniqueConstraint, Uuid
+from sqlalchemy import JSON, DateTime, Float, Index, Integer, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -34,6 +34,7 @@ class TriageResult(Base):
     suggested_assets: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     triage_method: Mapped[str] = mapped_column(String(16), nullable=False)
     rule_matched: Mapped[str] = mapped_column(String(64), nullable=False)
+    ml_confidence: Mapped[float | None] = mapped_column(Float, nullable=True, default=None)
     triaged_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utcnow
     )

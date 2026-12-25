@@ -117,3 +117,37 @@ DLQ_REPLAY_ENTRIES_REPROCESSED_TOTAL = Counter(
     "s9_dlq_replay_entries_reprocessed_total",
     "Total individual DLQ entries successfully requeued via single or bulk replay",
 )
+
+# Phase 23: ML versioning & drift metrics
+ML_CURRENT_VERSION_INFO = Gauge(
+    "s9_ml_current_version_info",
+    "Active ML model version indicator (1 for loaded version)",
+    ["version"],
+)
+
+ML_PREDICTION_DISTRIBUTION = Gauge(
+    "s9_ml_prediction_distribution",
+    "Current triage prediction distribution fraction (0-1) over drift window",
+    ["triage_level"],
+)
+
+ML_BASELINE_DISTRIBUTION = Gauge(
+    "s9_ml_baseline_distribution",
+    "Training baseline triage distribution fraction (0-1) from model_meta.json",
+    ["triage_level"],
+)
+
+ML_CONFIDENCE_MEAN_24H = Gauge(
+    "s9_ml_confidence_mean_24h",
+    "Mean ML confidence over recent drift window (ml/hybrid rows only)",
+)
+
+ML_CONFIDENCE_MEAN_BASELINE = Gauge(
+    "s9_ml_confidence_mean_baseline",
+    "Baseline mean ML confidence from model_meta.json (or default 0.75)",
+)
+
+ML_DRIFT_DETECTED = Gauge(
+    "s9_ml_drift_detected",
+    "Whether ML prediction drift is currently detected (0 or 1)",
+)

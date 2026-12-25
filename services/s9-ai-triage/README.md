@@ -69,3 +69,34 @@ Authenticated with `X-API-Key: $S9_API_KEY` (default `dev-key-change-me`). Manag
 - `POST /api/v1/admin/dlq/bulk-replay` — bulk requeue in `failed_at ASC` order (`3/minute` per API key, capped by `S9_DLQ_BULK_MAX=200`)
 
 Metrics: `s9_dlq_replays_total{result}`, `s9_dlq_deletes_total`, `s9_dlq_bulk_replays_total{result}`, `s9_dlq_replay_entries_reprocessed_total`.
+
+
+## Model Versioning (Phase 23)
+
+Models live under `ml/versions/vX.Y/` (`model.joblib`, `model_meta.json`, `training_data.csv`) with `ml/current_version.txt` as the active pointer (`v1.0`).
+
+- `S9_ML_MODEL_VERSION` optionally overrides `ml/current_version.txt` at startup.
+- `GET /api/v1/admin/ml/versions` (`X-API-Key`) lists available versions sorted descending.
+- `POST /api/v1/admin/ml/switch?version=v1.0` (`X-API-Key`) writes the pointer file (restart S9 to apply).
+- `GET /health` exposes `ml.model_version` and `ml.versions_available`.
+
+## Drift Detection (Phase 23)
+
+Periodic task (`app/ml/drift.py`, default every `300s` over a `24h` window, min `20` samples) compares recent `triage_results` against the active model's baseline:
+
+- Distribution shift threshold: `> 0.20` (20 percentage points) for any level (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`).
+- Confidence drop threshold: `> 15.0%` below baseline mean (defaults to `0.75` if `avg_confidence` absent from `model_meta.json`).
+- Normalizes both top-level integer counts (`label_distribution`) and fractional dicts.
+- Persistent drift for `> 2 * S9_ML_DRIFT_INTERVAL_SECONDS` marks `/health` as `degraded`.
+- Metrics: `s9_ml_current_version_info`, `s9_ml_prediction_distribution`, `s9_ml_baseline_distribution`, `s9_ml_confidence_mean_24h`, `s9_ml_confidence_mean_baseline`, `s9_ml_drift_detected`.
+- Alerts in `monitoring/alerts.yml`: `ResQMLDriftDetected` (critical), `ResQMLConfidenceDrop` (warning).
+
+## Retraining & Rollback (Phase 23)
+
+```powershell
+python scripts/ml_retrain.py --version v1.1 --dry-run
+python scripts/ml_retrain.py --version v1.1
+python scripts/ml_promote.py --version v1.0
+```
+
+Promotes only when `new_accuracy >= current_accuracy + 0.01` and `new_accuracy >= 0.85`. Known limitations: no auto-retrain trigger, no A/B testing, `--use-recent` is reserved (would be circular reinforcement).

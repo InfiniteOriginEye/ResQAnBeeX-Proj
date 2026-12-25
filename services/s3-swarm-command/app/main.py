@@ -115,6 +115,7 @@ def create_app(
             primary_drone_subtype=settings.primary_drone_subtype,
             primary_personnel_subtype=settings.primary_personnel_subtype,
         )
+        spillover_chains = settings.validate_spillover_against_registry(registry)
         for base in registry.bases:
             for utype, subtypes in base.fleet.items():
                 for usub, qty in subtypes.items():
@@ -186,6 +187,8 @@ def create_app(
                     planner=planner,
                     primary_drone_subtype=settings.primary_drone_subtype,
                     primary_personnel_subtype=settings.primary_personnel_subtype,
+                    spillover_enabled=settings.spillover_enabled,
+                    spillover_chains=spillover_chains,
                     max_unit_index=settings.max_unit_index,
                     assigned_topic=settings.kafka_publish_topic_assigned,
                     rejected_topic=settings.kafka_publish_topic_rejected,

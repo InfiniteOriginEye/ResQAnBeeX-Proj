@@ -15,12 +15,14 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 from slowapi.util import get_remote_address
 
+from app.api.config_drift import router as config_drift_router
 from app.api.dispatch import router as dispatch_router
 from app.api.dlq_admin import create_dlq_admin_router
 from app.api.health import router as health_router
 from app.api.read_endpoints import router as read_endpoints_router
 from app.clients import S1Client, S3Client
 from app.config import Settings, get_settings
+from app.config_drift import config_drift_loop, reset_config_drift_state
 from app.consumers import (
     CompositeConsumer,
     Consumer,
@@ -154,6 +156,7 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         configure_logging()
         reset_bootstrap_state()
+        reset_config_drift_state()
         db_engine, session_factory = create_engine_and_sessionmaker(settings.database_url)
         resource_source, hazard_source = build_sources(settings)
         http_client: httpx.AsyncClient | None = None
@@ -224,6 +227,7 @@ def create_app(
         bootstrap_ready = asyncio.Event()
         sweeper_task: asyncio.Task[None] | None = None
         bootstrap_task: asyncio.Task[None] | None = None
+        config_drift_task: asyncio.Task[None] | None = None
         consumer_task: asyncio.Task[None] | None = None
         fleet_state_task: asyncio.Task[None] | None = None
 
@@ -275,6 +279,14 @@ def create_app(
                 consumer_task = asyncio.create_task(_start_triage_after_bootstrap())
             else:
                 consumer_task = asyncio.create_task(consumer.run(_on_triage))
+            if settings.config_drift_enabled:
+                config_drift_task = asyncio.create_task(
+                    config_drift_loop(
+                        s3_client=s3_client,
+                        session_factory=session_factory,
+                        settings=settings,
+                    )
+                )
 
         logger.info(
             "service.started",
@@ -286,7 +298,13 @@ def create_app(
             yield
         finally:
             stop_event.set()
-            for task in (consumer_task, fleet_state_task, bootstrap_task, sweeper_task):
+            for task in (
+                consumer_task,
+                fleet_state_task,
+                bootstrap_task,
+                config_drift_task,
+                sweeper_task,
+            ):
                 if task is not None:
                     task.cancel()
                     with suppress(asyncio.CancelledError):
@@ -329,6 +347,7 @@ def create_app(
     app.include_router(health_router)
     app.include_router(dispatch_router)
     app.include_router(read_endpoints_router)
+    app.include_router(config_drift_router)
     app.include_router(create_dlq_admin_router(app_limiter))
 
     @app.get("/metrics")

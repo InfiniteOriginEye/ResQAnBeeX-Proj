@@ -230,3 +230,14 @@ DLQ_REPLAY_ENTRIES_REPROCESSED_TOTAL = Counter(
     "s3_dlq_replay_entries_reprocessed_total",
     "Total individual DLQ entries successfully requeued via single or bulk replay",
 )
+
+RESERVATIONS_SPILLOVER_TOTAL = Counter(
+    "s3_reservations_spillover_total",
+    "Total units allocated from secondary spillover subtypes rather than primary subtype",
+    ["unit_type", "primary_subtype"],
+)
+
+MISSIONS_WITH_SPILLOVER_TOTAL = Counter(
+    "s3_missions_with_spillover_total",
+    "Total missions where at least one unit was allocated via spillover",
+)

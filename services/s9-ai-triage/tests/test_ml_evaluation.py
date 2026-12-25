@@ -5,22 +5,22 @@ from pathlib import Path
 
 from app.config import SERVICE_ROOT
 from app.ml.training import run_training
+from app.ml.versioning import resolve_model_paths
 
 
 def test_ml_model_evaluation_gate():
     ml_dir: Path = SERVICE_ROOT / "ml"
     data_path = ml_dir / "training_data.csv"
-    model_path = ml_dir / "model.joblib"
-    meta_path = ml_dir / "model_meta.json"
+    model_path, meta_path = resolve_model_paths()
     rules_path = SERVICE_ROOT / "config" / "triage_rules.yaml"
 
     assert data_path.is_file(), "ml/training_data.csv missing"
-    assert model_path.is_file(), "ml/model.joblib missing"
-    assert meta_path.is_file(), "ml/model_meta.json missing"
+    assert model_path.is_file(), f"Model missing: {model_path}"
+    assert meta_path.is_file(), f"Meta missing: {meta_path}"
 
     meta, passed = run_training(
         data_path=data_path,
-        output_dir=ml_dir,
+        output_dir=model_path.parent,
         rules_path=rules_path,
         seed=42,
         min_accuracy=0.85,

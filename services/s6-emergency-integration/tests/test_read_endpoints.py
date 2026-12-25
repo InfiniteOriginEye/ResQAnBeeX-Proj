@@ -54,16 +54,28 @@ async def _make_test_app(tmp_path: Path, resources_yaml: Path, hazards_yaml: Pat
     return app
 
 
-async def test_get_bases_returns_both_seeded_bases_sorted(api_client: AsyncClient):
+async def test_get_bases_returns_all_seven_seeded_bases_sorted(api_client: AsyncClient):
     resp = await api_client.get("/api/v1/bases")
     assert resp.status_code == 200
     body = resp.json()
     assert set(body.keys()) == {"items", "total"}
-    assert body["total"] == 2
+    assert body["total"] == 7
     ids = [b["id"] for b in body["items"]]
-    assert ids == sorted(ids) == ["base-delhi-01", "base-mumbai-01"]
+    assert (
+        ids
+        == sorted(ids)
+        == [
+            "base-bengaluru-01",
+            "base-chennai-01",
+            "base-delhi-01",
+            "base-hyderabad-01",
+            "base-kolkata-01",
+            "base-mumbai-01",
+            "base-pune-01",
+        ]
+    )
 
-    delhi = body["items"][0]
+    delhi = next(b for b in body["items"] if b["id"] == "base-delhi-01")
     assert set(delhi.keys()) == {
         "id",
         "name",
@@ -155,11 +167,13 @@ async def test_get_hazards_all_seeded_sorted(api_client: AsyncClient):
     assert resp.status_code == 200
     body = resp.json()
     assert set(body.keys()) == {"items", "total"}
-    assert body["total"] == 2
+    assert body["total"] == 8
     ids = [h["id"] for h in body["items"]]
-    assert ids == sorted(ids) == ["hz-fire-mumbai-01", "hz-weather-delhi-01"]
+    assert ids == sorted(ids)
+    assert "hz-fire-mumbai-01" in ids and "hz-weather-delhi-01" in ids
+    assert "hz-cyclone-chennai-01" in ids and "hz-industrial-pune-01" in ids
 
-    fire = body["items"][0]
+    fire = next(h for h in body["items"] if h["id"] == "hz-fire-mumbai-01")
     assert set(fire.keys()) == {
         "id",
         "type",
@@ -233,30 +247,25 @@ async def test_get_hazards_active_only_filters_expired(
     default_ids = [h["id"] for h in default_resp.json()["items"]]
     all_ids = [h["id"] for h in all_resp.json()["items"]]
 
-    assert active_ids == ["hz-active-future"]
-    assert active_resp.json()["total"] == 1
+    assert "hz-active-future" in active_ids
+    assert "hz-expired-past" not in active_ids
     assert default_ids == active_ids
-    assert all_ids == [
-        "hz-active-future",
-        "hz-expired-past",
-        "hz-fire-mumbai-01",
-        "hz-weather-delhi-01",
-    ]
-    assert all_resp.json()["total"] == 4
+    assert all_resp.json()["total"] == 10
+    assert "hz-fire-mumbai-01" in all_ids and "hz-weather-delhi-01" in all_ids
 
 
 async def test_get_hazards_filter_by_severity(api_client: AsyncClient):
     resp_high = await api_client.get("/api/v1/hazards?active_only=false&severity=high")
     assert resp_high.status_code == 200
     body_high = resp_high.json()
-    assert body_high["total"] == 1
-    assert body_high["items"][0]["id"] == "hz-fire-mumbai-01"
+    assert body_high["total"] == 3
+    assert "hz-fire-mumbai-01" in [h["id"] for h in body_high["items"]]
 
     resp_upper = await api_client.get("/api/v1/hazards?active_only=false&severity=LOW")
     assert resp_upper.status_code == 200
     body_low = resp_upper.json()
-    assert body_low["total"] == 1
-    assert body_low["items"][0]["id"] == "hz-weather-delhi-01"
+    assert body_low["total"] == 2
+    assert "hz-weather-delhi-01" in [h["id"] for h in body_low["items"]]
 
     resp_none = await api_client.get("/api/v1/hazards?active_only=false&severity=critical")
     assert resp_none.status_code == 200
@@ -266,7 +275,11 @@ async def test_get_hazards_filter_by_severity(api_client: AsyncClient):
 async def test_get_hazards_active_only_defaults_to_true_with_seeded_past_dates(
     api_client: AsyncClient,
 ):
-    """Default hazards.yaml rows have 2024-12-20/21 end dates, so active_only=true excludes them."""
+    """Legacy 2024 hazards excluded; 6 new multi-region active hazards returned."""
     resp = await api_client.get("/api/v1/hazards")
     assert resp.status_code == 200
-    assert resp.json() == {"items": [], "total": 0}
+    body = resp.json()
+    assert body["total"] == 6
+    ids = [h["id"] for h in body["items"]]
+    assert "hz-fire-mumbai-01" not in ids
+    assert "hz-weather-delhi-01" not in ids

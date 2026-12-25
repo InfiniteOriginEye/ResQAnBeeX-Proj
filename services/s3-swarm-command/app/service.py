@@ -17,8 +17,8 @@ from app.fleet.reservation import (
     FleetExhausted,
     get_reservation_lock,
     parse_allocations,
-    reserve_units,
 )
+from app.fleet.spillover import allocate_with_spillover
 from app.fleet.state_builder import build_fleet_state_event
 from app.metrics import (
     ACTIVE_MISSIONS_GAUGE,
@@ -28,8 +28,10 @@ from app.metrics import (
     FLEET_STATE_OUTBOX_ROWS_CREATED_TOTAL,
     MISSION_CREATED_TOTAL,
     MISSION_REJECTED_REASON_TOTAL,
+    MISSIONS_WITH_SPILLOVER_TOTAL,
     OUTBOX_PENDING_GAUGE,
     RESERVATION_CREATED_TOTAL,
+    RESERVATIONS_SPILLOVER_TOTAL,
 )
 from app.models import DroneReservation, Mission, SwarmOutbox
 from app.planner.planner import MissionPlanner
@@ -119,6 +121,8 @@ async def process_dispatch_ready(
     planner: MissionPlanner,
     primary_drone_subtype: str = "quadcopter",
     primary_personnel_subtype: str = "medic",
+    spillover_enabled: bool = True,
+    spillover_chains: dict[str, list[str]] | None = None,
     max_unit_index: int = 1000,
     assigned_topic: str = "mission.assigned",
     rejected_topic: str = "mission.rejected",
@@ -149,29 +153,50 @@ async def process_dispatch_ready(
         dispatch.recommended_assets,
         primary_drone_subtype=primary_drone_subtype,
         primary_personnel_subtype=primary_personnel_subtype,
+        spillover_chains=spillover_chains if spillover_enabled else None,
     )
 
     mission_id = uuid.uuid4()
     reservations: list[DroneReservation] = []
-    # Acquire per-subtype locks in deterministic sorted order to prevent deadlocks
-    # and hold them across commit so concurrent in-process callers never collide.
-    lock_keys = sorted({(a.base_id, a.unit_type, a.unit_subtype) for a in allocations})
+    allocation_summary: list[dict[str, object]] = []
+    spillover_counts: list[tuple[str, str, int]] = []
+    used_spillover = False
+    # Acquire per-subtype locks for every subtype in every active chain in deterministic
+    # sorted order to prevent deadlocks and hold them across commit.
+    lock_keys = sorted(
+        {
+            (a.base_id, a.unit_type, sub)
+            for a in allocations
+            for sub in (a.effective_chain if spillover_enabled else (a.effective_chain[0],))
+        }
+    )
     async with AsyncExitStack() as lock_stack:
         for key in lock_keys:
             await lock_stack.enter_async_context(get_reservation_lock(*key))
         try:
             for alloc in allocations:
-                rows = await reserve_units(
+                active_chain = (
+                    alloc.effective_chain if spillover_enabled else (alloc.effective_chain[0],)
+                )
+                rows, summary = await allocate_with_spillover(
                     session=session,
                     registry=registry,
                     mission_id=mission_id,
                     base_id=alloc.base_id,
                     unit_type=alloc.unit_type,
-                    unit_subtype=alloc.unit_subtype,
-                    count=alloc.count,
+                    required_count=alloc.count,
+                    chain=active_chain,
                     max_unit_index=max_unit_index,
+                    record_metrics=False,
                 )
                 reservations.extend(rows)
+                allocation_summary.extend(summary)
+                spill_units = sum(
+                    item["count"] for item in summary if item["unit_subtype"] != active_chain[0]
+                )
+                if spill_units > 0:
+                    used_spillover = True
+                    spillover_counts.append((alloc.unit_type, active_chain[0], spill_units))
         except FleetExhausted as exc:
             await session.rollback()
             return await _create_rejected_mission(
@@ -227,13 +252,19 @@ async def process_dispatch_ready(
             created_at=now,
         )
         session.add_all([mission, outbox, fleet_outbox])
+        event_kwargs: dict[str, object] = {
+            "dispatch_decision_id": str(dispatch.id),
+            "nearest_base": base.id,
+        }
+        if used_spillover:
+            event_kwargs["spillover"] = True
+            event_kwargs["allocation_summary"] = allocation_summary
         await record_event(
             session,
             mission.id,
             "assigned",
             "pipeline",
-            dispatch_decision_id=str(dispatch.id),
-            nearest_base=base.id,
+            **event_kwargs,
         )
         try:
             await session.commit()
@@ -247,6 +278,13 @@ async def process_dispatch_ready(
 
     await session.refresh(mission)
     MISSION_CREATED_TOTAL.labels(status="assigned").inc()
+    if used_spillover:
+        MISSIONS_WITH_SPILLOVER_TOTAL.inc()
+        for utype, primary, count in spillover_counts:
+            RESERVATIONS_SPILLOVER_TOTAL.labels(
+                unit_type=utype,
+                primary_subtype=primary,
+            ).inc(count)
     for res in reservations:
         RESERVATION_CREATED_TOTAL.labels(
             unit_type=res.unit_type, unit_subtype=res.unit_subtype

@@ -74,8 +74,8 @@ async def test_health_ok_with_seed_counts(tmp_path: Path, resources_yaml: Path, 
     body = resp.json()
     assert body["status"] == "ok"
     assert body["s1_reachable"] == "ok"
-    assert body["resources_seeded"] == 50
-    assert body["hazards_seeded"] == 2
+    assert body["resources_seeded"] == 175
+    assert body["hazards_seeded"] == 8
     assert body["consumers"]["fleet_state_kafka"] == "running"
     assert body["consumers"]["fleet_state_nats"] == "running"
 

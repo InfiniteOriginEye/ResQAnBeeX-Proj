@@ -44,8 +44,8 @@ async def test_health_ok_with_fleet_counts(tmp_path: Path, bases_yaml: Path):
     assert resp.status_code == 200
     body = resp.json()
     assert body["status"] == "ok"
-    assert body["bases_loaded"] == 2
-    assert body["fleet_units_total"] == 442
+    assert body["bases_loaded"] == 7
+    assert body["fleet_units_total"] == 1300
     assert body["active_reservations"] == {"drone": 0, "personnel": 0, "equipment": 0}
     assert body["missions_by_status"] == {
         "assigned": 0,

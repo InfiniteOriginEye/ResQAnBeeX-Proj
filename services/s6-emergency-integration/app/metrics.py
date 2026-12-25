@@ -157,3 +157,25 @@ DLQ_REPLAY_ENTRIES_REPROCESSED_TOTAL = Counter(
     "s6_dlq_replay_entries_reprocessed_total",
     "Total individual DLQ entries successfully requeued via single or bulk replay",
 )
+
+CONFIG_DRIFT_CHECKS_TOTAL = Counter(
+    "s6_config_drift_checks_total",
+    "Total config drift checks executed by result (ok|drift|fetch_error)",
+    ["result"],
+)
+
+CONFIG_DRIFT_DETECTED_GAUGE = Gauge(
+    "s6_config_drift_detected",
+    "Whether static capacity drift currently exists between S3 and S6 (0 or 1)",
+)
+
+CONFIG_DRIFT_ITEMS_GAUGE = Gauge(
+    "s6_config_drift_items_gauge",
+    "Total number of currently drifted base/type/subtype entries",
+)
+
+CONFIG_DRIFT_ITEMS_BY_TYPE_GAUGE = Gauge(
+    "s6_config_drift_items_by_type",
+    "Count of drifted items grouped by drift_type",
+    ["drift_type"],
+)

@@ -1,4 +1,4 @@
-"""Concurrency-safe unit reservation with strict Phase 6 primary-subtype allocation."""
+"""Concurrency-safe unit reservation with partial allocation for spillover chains."""
 
 import asyncio
 import uuid
@@ -33,7 +33,7 @@ def get_reservation_lock(base_id: str, unit_type: str, unit_subtype: str) -> asy
 
 
 class FleetExhausted(Exception):
-    """Raised when requested units cannot be satisfied from a base's strict subtype capacity."""
+    """Raised when requested units cannot be satisfied from a base's subtype/chain capacity."""
 
     def __init__(self, detail: str) -> None:
         self.detail = detail
@@ -46,6 +46,11 @@ class AllocationRequest:
     unit_type: str
     unit_subtype: str
     count: int
+    chain: tuple[str, ...] = ()
+
+    @property
+    def effective_chain(self) -> tuple[str, ...]:
+        return self.chain if self.chain else (self.unit_subtype,)
 
 
 def parse_allocations(
@@ -54,21 +59,28 @@ def parse_allocations(
     *,
     primary_drone_subtype: str = "quadcopter",
     primary_personnel_subtype: str = "medic",
+    spillover_chains: dict[str, list[str]] | None = None,
 ) -> list[AllocationRequest]:
-    """Translate S6 recommended_assets into strict primary-subtype allocation requests.
+    """Translate S6 recommended_assets into chain-aware allocation requests.
 
-    Phase 6 policy: drones use `primary_drone_subtype`, personnel use
-    `primary_personnel_subtype`, and equipment reserves 1 unit per listed subtype.
-    No spillover to secondary subtypes occurs in Phase 6.
+    When `spillover_chains` is provided, drones/personnel use their configured chain
+    and equipment uses exact match unless an explicit multi-element chain exists for that
+    subtype. When omitted, single-element primary chains are produced (Phase 6 behavior).
     """
+    chains = spillover_chains or {}
+    drone_chain = tuple(chains.get("drone") or [primary_drone_subtype])
+    personnel_chain = tuple(chains.get("personnel") or [primary_personnel_subtype])
+    equip_override = chains.get("equipment")
+
     allocations: list[AllocationRequest] = []
     if recommended_assets.drones > 0:
         allocations.append(
             AllocationRequest(
                 base_id=base_id,
                 unit_type="drone",
-                unit_subtype=primary_drone_subtype,
+                unit_subtype=drone_chain[0],
                 count=int(recommended_assets.drones),
+                chain=drone_chain,
             )
         )
     if recommended_assets.personnel > 0:
@@ -76,25 +88,31 @@ def parse_allocations(
             AllocationRequest(
                 base_id=base_id,
                 unit_type="personnel",
-                unit_subtype=primary_personnel_subtype,
+                unit_subtype=personnel_chain[0],
                 count=int(recommended_assets.personnel),
+                chain=personnel_chain,
             )
         )
     for eq in recommended_assets.equipment:
         eq_clean = str(eq).strip()
         if eq_clean:
+            if equip_override and equip_override[0] == eq_clean:
+                eq_chain = tuple(equip_override)
+            else:
+                eq_chain = (eq_clean,)
             allocations.append(
                 AllocationRequest(
                     base_id=base_id,
                     unit_type="equipment",
-                    unit_subtype=eq_clean,
+                    unit_subtype=eq_chain[0],
                     count=1,
+                    chain=eq_chain,
                 )
             )
     return allocations
 
 
-async def reserve_units(
+async def reserve_partial(
     session: AsyncSession,
     registry: FleetRegistry,
     *,
@@ -104,19 +122,18 @@ async def reserve_units(
     unit_subtype: str,
     count: int,
     max_unit_index: int = 1000,
-) -> list[DroneReservation]:
-    """Reserve `count` unused indices for (base_id, unit_type, unit_subtype) in current tx."""
-    if count <= 0:
-        return []
+) -> tuple[list[DroneReservation], int]:
+    """Reserve up to `count` unused indices for (base_id, unit_type, unit_subtype).
 
-    if unit_type == "equipment" and not registry.has_subtype(base_id, unit_type, unit_subtype):
-        raise FleetExhausted(f"missing equipment subtype {unit_subtype}")
+    Does NOT raise FleetExhausted when capacity is insufficient — returns (rows, actual_count)
+    where actual_count = min(count, available).
+    """
+    if count <= 0:
+        return [], 0
 
     capacity = registry.capacity(base_id, unit_type, unit_subtype)
     if capacity <= 0:
-        raise FleetExhausted(
-            f"unknown_base_or_subtype: {base_id}:{unit_type}:{unit_subtype} capacity=0"
-        )
+        return [], 0
 
     # Caller may already hold get_reservation_lock() across commit; avoid non-reentrant deadlock.
     stmt = select(DroneReservation.unit_index).where(
@@ -126,25 +143,21 @@ async def reserve_units(
         DroneReservation.status == "reserved",
     )
     reserved_indices = set((await session.scalars(stmt)).all())
-    available = capacity - len(reserved_indices)
-    if count > available:
-        raise FleetExhausted(
-            f"needed {count} {unit_subtype} from {base_id}, only {available} available"
-        )
+    available = max(0, capacity - len(reserved_indices))
+    target = min(count, available)
+    if target <= 0:
+        return [], 0
 
     picked: list[int] = []
     upper = min(capacity, max_unit_index)
     for idx in range(1, upper + 1):
         if idx not in reserved_indices:
             picked.append(idx)
-            if len(picked) == count:
+            if len(picked) == target:
                 break
 
-    if len(picked) < count:
-        raise FleetExhausted(
-            f"needed {count} {unit_subtype} from {base_id}, "
-            f"only {len(picked)} indices available below max_unit_index={max_unit_index}"
-        )
+    if not picked:
+        return [], 0
 
     now = datetime.now(UTC)
     rows = [
@@ -162,4 +175,45 @@ async def reserve_units(
     ]
     session.add_all(rows)
     await session.flush()
+    return rows, len(rows)
+
+
+async def reserve_units(
+    session: AsyncSession,
+    registry: FleetRegistry,
+    *,
+    mission_id: uuid.UUID,
+    base_id: str,
+    unit_type: str,
+    unit_subtype: str,
+    count: int,
+    max_unit_index: int = 1000,
+) -> list[DroneReservation]:
+    """Strict wrapper around reserve_partial (preserves Phase 6 contract)."""
+    if count <= 0:
+        return []
+
+    if unit_type == "equipment" and not registry.has_subtype(base_id, unit_type, unit_subtype):
+        raise FleetExhausted(f"missing equipment subtype {unit_subtype}")
+
+    capacity = registry.capacity(base_id, unit_type, unit_subtype)
+    if capacity <= 0:
+        raise FleetExhausted(
+            f"unknown_base_or_subtype: {base_id}:{unit_type}:{unit_subtype} capacity=0"
+        )
+
+    rows, allocated = await reserve_partial(
+        session=session,
+        registry=registry,
+        mission_id=mission_id,
+        base_id=base_id,
+        unit_type=unit_type,
+        unit_subtype=unit_subtype,
+        count=count,
+        max_unit_index=max_unit_index,
+    )
+    if allocated < count:
+        raise FleetExhausted(
+            f"needed {count} {unit_subtype} from {base_id}, only {allocated} available"
+        )
     return rows

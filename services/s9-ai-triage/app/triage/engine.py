@@ -102,6 +102,7 @@ class TriageEngine:
         estimated_response_minutes = rule.estimated_response_minutes
         suggested_assets = list(equipment) + list(TIER_ASSET_SUGGESTIONS.get(response_tier, ()))
         triage_method = "rules"
+        ml_confidence: float | None = None
 
         # Optional ML hook (Phase 15: raise-only merge; agree/lower/skip stays "rules")
         ml_override = await self.ml_hook.classify(incident)
@@ -166,8 +167,11 @@ class TriageEngine:
                 triage_method = (
                     requested_method if requested_method in {"ml", "hybrid"} else "hybrid"
                 )
+                raw_conf = ml_override.get("confidence")
+                ml_confidence = float(raw_conf) if raw_conf is not None else None
             else:
                 triage_method = "rules"
+                ml_confidence = None
 
             if level_result is not None:
                 ML_RULES_AGREEMENT_TOTAL.labels(result=level_result).inc()
@@ -193,5 +197,6 @@ class TriageEngine:
             "suggested_assets": suggested_assets,
             "triage_method": triage_method,
             "rule_matched": rule_key,
+            "ml_confidence": ml_confidence,
             "triaged_at": datetime.now(UTC),
         }

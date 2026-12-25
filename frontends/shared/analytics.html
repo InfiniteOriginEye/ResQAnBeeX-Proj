@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResQAnBeeX — Analytics Dashboard</title>
+  <link rel="stylesheet" href="./analytics-view.css" />
+</head>
+<body>
+  <header class="rq-an-header">
+    <div>
+      <h1 class="rq-an-title">Analytics Dashboard</h1>
+      <p class="rq-an-subtitle">S10 pipeline rollups, triage agreement, SLA percentiles, and base utilization</p>
+    </div>
+    <div class="rq-an-actions">
+      <a class="rq-nav-link" href="/shared/map.html" target="_blank" rel="noopener noreferrer">Map View</a>
+      <a class="rq-nav-link" href="/shared/history.html" target="_blank" rel="noopener noreferrer">Mission History</a>
+      <a class="rq-nav-link" href="/shared/dlq.html" target="_blank" rel="noopener noreferrer">DLQ Monitor</a>
+      <div class="rq-health-dots" aria-label="Service health">
+        <span id="dotS10" class="rq-dot rq-dot-idle">S10</span>
+        <span id="dotS1" class="rq-dot rq-dot-idle">S1</span>
+        <span id="dotS3" class="rq-dot rq-dot-idle">S3</span>
+      </div>
+      <div class="rq-range-group" role="group" aria-label="Time range">
+        <button type="button" class="rq-btn rq-range-btn" data-range="1h">1h</button>
+        <button type="button" class="rq-btn rq-range-btn" data-range="24h">24h</button>
+        <button type="button" class="rq-btn rq-range-btn" data-range="7d">7d</button>
+        <button type="button" class="rq-btn rq-range-btn" data-range="30d">30d</button>
+      </div>
+      <button id="refreshBtn" class="rq-btn" type="button">Refresh</button>
+      <button id="refreshRollupsBtn" class="rq-btn rq-btn-primary" type="button">Refresh rollups</button>
+      <span id="lastUpdated" class="rq-muted">Not loaded</span>
+    </div>
+  </header>
+
+  <div id="cdnBanner" class="rq-banner" hidden>
+    Charts require CDN access to chart.js — showing tables.
+  </div>
+  <div id="toast" class="rq-toast" role="status" aria-live="polite" hidden></div>
+
+  <main class="rq-an-main">
+    <section id="summaryRow" class="rq-summary-grid" aria-label="Summary cards"></section>
+
+    <section class="rq-charts-grid" aria-label="Analytics panels">
+      <article class="rq-panel">
+        <h2>Incidents Timeline</h2>
+        <div id="incidentsChartWrap" class="rq-chart-box">
+          <canvas id="incidentsCanvas"></canvas>
+        </div>
+        <div id="incidentsFallback" class="rq-fallback" hidden></div>
+      </article>
+
+      <article class="rq-panel">
+        <h2>Missions by Status</h2>
+        <div id="missionsChartWrap" class="rq-chart-box">
+          <canvas id="missionsCanvas"></canvas>
+        </div>
+        <div id="missionsFallback" class="rq-fallback" hidden></div>
+      </article>
+
+      <article class="rq-panel">
+        <h2>Triage Agreement</h2>
+        <div id="triageChartWrap" class="rq-chart-box">
+          <canvas id="triageCanvas"></canvas>
+        </div>
+        <p id="triageCenterLabel" class="rq-center-label"></p>
+        <div id="triageFallback" class="rq-fallback" hidden></div>
+      </article>
+
+      <article class="rq-panel">
+        <h2>SLA Metrics</h2>
+        <div id="slaGrid" class="rq-sla-grid"></div>
+      </article>
+    </section>
+
+    <section class="rq-panel" aria-label="Base utilization">
+      <h2>Base Utilization</h2>
+      <div class="rq-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Base</th>
+              <th>Capacity</th>
+              <th>Reserved</th>
+              <th>Utilization %</th>
+              <th>Missions 24h</th>
+              <th>Missions 7d</th>
+            </tr>
+          </thead>
+          <tbody id="utilizationBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    window.ANALYTICS_CONFIG = window.ANALYTICS_CONFIG || {
+      s10BaseUrl: "http://localhost:18010",
+      s10ApiKey: "dev-key-change-me",
+      s1BaseUrl: "http://localhost:18001",
+      s3BaseUrl: "http://localhost:18003",
+      refreshMs: 60000,
+      defaultTimeRange: "7d"
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="./analytics-view.js"></script>
+</body>
+</html>

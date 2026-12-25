@@ -325,6 +325,110 @@ services:
     networks:
       - s1-net
 
+  s10-postgres:
+    image: postgres:16-alpine
+    container_name: resqanbeex-s10-postgres
+    environment:
+      POSTGRES_USER: resq
+      POSTGRES_PASSWORD: resq
+      POSTGRES_DB: s10
+    ports:
+      - "15437:5432"
+    volumes:
+      - s10_pg:/var/lib/postgresql/data
+    networks:
+      - s1-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U resq -d s10"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  s10-analytics:
+    build:
+      context: ./services/s10-analytics
+      dockerfile: Dockerfile
+    container_name: resqanbeex-s10-analytics
+    environment:
+      S10_DATABASE_URL: "postgresql+asyncpg://resq:resq@s10-postgres:5432/s10"
+      S10_API_KEY: "${S10_API_KEY:-dev-key-change-me}"
+      S10_EVENT_BUS_MODE: "kafka"
+      S10_KAFKA_BOOTSTRAP_SERVERS: "s1-kafka:9092"
+      S10_NATS_URL: "nats://s1-nats:4222"
+      S10_S3_BASE_URL: "http://s3-swarm-command:8003"
+      S10_CORS_ORIGINS: "http://localhost:8000,http://localhost:18010"
+      S10_API_PORT: "8010"
+    ports:
+      - "18010:8010"
+    depends_on:
+      s10-postgres:
+        condition: service_healthy
+      s1-kafka:
+        condition: service_healthy
+      s1-nats:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - s1-net
+
+  s4s5-postgres:
+    image: postgres:16-alpine
+    container_name: resqanbeex-s4s5-postgres
+    environment:
+      POSTGRES_USER: resq
+      POSTGRES_PASSWORD: resq
+      POSTGRES_DB: s4s5
+    ports:
+      - "15438:5432"
+    volumes:
+      - s4s5_pg:/var/lib/postgresql/data
+    networks:
+      - s1-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U resq -d s4s5"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  s4s5-drone-stack:
+    build:
+      context: ./services/s4s5-drone-stack
+      dockerfile: Dockerfile
+    container_name: resqanbeex-s4s5-drone-stack
+    environment:
+      S45_DATABASE_URL: "postgresql+asyncpg://resq:resq@s4s5-postgres:5432/s4s5"
+      S45_API_KEY: "${S45_API_KEY:-dev-key-change-me}"
+      S45_S3_API_KEY: "${S3_API_KEY:-dev-key-change-me}"
+      S45_EVENT_BUS_MODE: "kafka"
+      S45_KAFKA_BOOTSTRAP_SERVERS: "s1-kafka:9092"
+      S45_NATS_URL: "nats://s1-nats:4222"
+      S45_S3_BASE_URL: "http://s3-swarm-command:8003"
+      S45_CORS_ORIGINS: "http://localhost:8000,http://localhost:18004"
+      S45_API_PORT: "8004"
+      S45_AUTO_COMPLETE_ON_ARRIVAL: "true"
+    ports:
+      - "18004:8004"
+    depends_on:
+      s4s5-postgres:
+        condition: service_healthy
+      s1-kafka:
+        condition: service_healthy
+      s1-nats:
+        condition: service_healthy
+      s3-swarm-command:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8004/health', timeout=3)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - s1-net
+
 networks:
   s1-net:
     driver: bridge
@@ -336,3 +440,5 @@ volumes:
   s6_pg:
   s3_pg:
   s8_pg:
+  s10_pg:
+  s4s5_pg:

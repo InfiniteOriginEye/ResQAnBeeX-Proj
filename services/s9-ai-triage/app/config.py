@@ -63,12 +63,26 @@ class Settings(BaseSettings):
         alias="S9_TRIAGE_RULES_PATH",
     )
 
-    # ML triage classifier settings (Phase 15)
+    # ML triage classifier settings (Phase 15 + 23 versioning & drift)
     ml_enabled: bool = Field(default=True, alias="S9_ML_ENABLED")
     ml_model_path: str = Field(default="ml/model.joblib", alias="S9_ML_MODEL_PATH")
+    ml_model_version: str = Field(default="", alias="S9_ML_MODEL_VERSION")
     ml_confidence_threshold: float = Field(default=0.6, alias="S9_ML_CONFIDENCE_THRESHOLD")
     ml_train_seed: int = Field(default=42, alias="S9_ML_TRAIN_SEED")
     ml_min_accuracy: float = Field(default=0.85, alias="S9_ML_MIN_ACCURACY")
+
+    ml_drift_enabled: bool = Field(default=True, alias="S9_ML_DRIFT_ENABLED")
+    ml_drift_interval_seconds: float = Field(
+        default=300.0, ge=1.0, alias="S9_ML_DRIFT_INTERVAL_SECONDS"
+    )
+    ml_drift_window_hours: int = Field(default=24, ge=1, alias="S9_ML_DRIFT_WINDOW_HOURS")
+    ml_drift_min_samples: int = Field(default=20, ge=1, alias="S9_ML_DRIFT_MIN_SAMPLES")
+    ml_drift_distribution_threshold: float = Field(
+        default=0.20, ge=0.0, le=1.0, alias="S9_ML_DRIFT_DISTRIBUTION_THRESHOLD"
+    )
+    ml_drift_confidence_drop_pct: float = Field(
+        default=15.0, ge=0.0, le=100.0, alias="S9_ML_DRIFT_CONFIDENCE_DROP_PCT"
+    )
 
     def resolved_ml_model_path(self) -> Path:
         raw = Path(self.ml_model_path)

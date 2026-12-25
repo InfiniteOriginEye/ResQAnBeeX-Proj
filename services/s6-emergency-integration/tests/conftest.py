@@ -18,7 +18,7 @@ from app.db import Base, create_engine_and_sessionmaker
 from app.main import create_app
 from app.models import Hazard, Resource, deterministic_resource_id
 from app.publishers.composite import CompositePublisher
-from app.schemas import IncidentIn, S3FleetStateResponse, S3FleetStateSnapshot
+from app.schemas import IncidentIn, S3ConfigResponse, S3FleetStateResponse, S3FleetStateSnapshot
 from app.sources.seed import seed_from_yaml
 
 
@@ -101,6 +101,7 @@ class FakeS3Client:
         self,
         response: S3FleetStateResponse | None = None,
         *,
+        config_response: S3ConfigResponse | None = None,
         fail_times: int = 0,
         raise_exc: Exception | None = None,
     ) -> None:
@@ -113,6 +114,7 @@ class FakeS3Client:
                 )
             ],
         )
+        self.config_response = config_response or S3ConfigResponse(bases=[])
         self.fail_times = fail_times
         self.raise_exc = raise_exc
         self.calls = 0
@@ -124,6 +126,14 @@ class FakeS3Client:
         if self.calls <= self.fail_times:
             raise FetchFailed(f"FakeS3 failure #{self.calls}")
         return self.response
+
+    async def fetch_config(self) -> S3ConfigResponse:
+        self.calls += 1
+        if self.raise_exc is not None:
+            raise self.raise_exc
+        if self.calls <= self.fail_times:
+            raise FetchFailed(f"FakeS3 config failure #{self.calls}")
+        return self.config_response
 
 
 class FakeConsumer:

@@ -223,6 +223,49 @@ class BulkReplayResponse(BaseModel):
     bulk_replayed_at: datetime
 
 
+class S3BaseConfig(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    base_id: str
+    base_name: str = ""
+    latitude: float = 0.0
+    longitude: float = 0.0
+    fleet: dict[str, dict[str, int]] = Field(default_factory=dict)
+
+
+class S3ConfigResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    bases: list[S3BaseConfig] = Field(default_factory=list)
+    source: str = "bases.yaml"
+    config_version: str = "1.0"
+
+
+class ConfigDriftItem(BaseModel):
+    base_id: str
+    unit_type: str
+    unit_subtype: str
+    s3_quantity: int | None = None
+    s6_quantity: int | None = None
+    drift_type: Literal["missing_in_s3", "missing_in_s6", "quantity_mismatch"]
+
+
+class ConfigDriftFirstDetected(BaseModel):
+    base_id: str
+    unit_type: str
+    unit_subtype: str
+    detected_at: datetime
+
+
+class ConfigDriftReport(BaseModel):
+    drifted: bool
+    items: list[ConfigDriftItem] = Field(default_factory=list)
+    last_checked_at: datetime | None = None
+    last_check_result: str | None = None
+    first_detected_at: list[ConfigDriftFirstDetected] = Field(default_factory=list)
+    oldest_drift_age_seconds: int | None = None
+
+
 def build_event_payload(decision_data: dict[str, Any]) -> dict[str, Any]:
     """Build flat DispatchReadyEvent or DispatchBlockedEvent JSON (no outer wrapper)."""
     if decision_data["decision"] == "ready":

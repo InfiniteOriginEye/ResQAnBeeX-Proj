@@ -164,3 +164,42 @@ Authenticated with `X-API-Key: $S3_API_KEY` (default `dev-key-change-me`). Manag
 - `POST /api/v1/admin/dlq/bulk-replay` — bulk requeue in `failed_at ASC` order (`3/minute` per API key, capped by `S3_DLQ_BULK_MAX=200`)
 
 Metrics: `s3_dlq_replays_total{result}`, `s3_dlq_deletes_total`, `s3_dlq_bulk_replays_total{result}`, `s3_dlq_replay_entries_reprocessed_total`.
+
+## Fleet Spillover (Phase 18)
+
+When a mission's primary subtype is exhausted, allocation spills over to secondary subtypes per configured chains (reversing Phase 6's strict-primary policy).
+
+### Config
+
+- `S3_SPILLOVER_ENABLED` (default `true`; set `false` for Phase 6 strict-primary behavior)
+- `S3_SPILLOVER_CHAINS` (JSON; default `{"drone": ["quadcopter", "heavy_lift"], "personnel": ["medic", "rescue_worker", "hazmat"]}`)
+- `S3_SPILLOVER_MAX_CHAIN_LENGTH` (default `5`)
+
+### Behavior
+
+- Allocation is FIFO by chain order: primary exhausted first, then secondary, etc.
+- Equipment defaults to exact match (length-1 chain) unless explicitly configured with a multi-element chain under `equipment`.
+- `Mission.assignments` and `fleet.state` reflect mixed subtypes when spillover occurs.
+- `GET /health` exposes `spillover: {enabled, chains}`.
+- Metrics: `s3_reservations_spillover_total{unit_type,primary_subtype}` and `s3_missions_with_spillover_total` (incremented only after commit succeeds).
+
+### Known limitations
+
+- No per-mission spillover override (global config only).
+- No cross-base spillover (S3 respects S6's base choice).
+- No preference weighting or partial assign-and-retry (full rollback on chain exhaustion).
+
+## Canonical Config Endpoint (Phase 19)
+
+- `GET /api/v1/admin/config` — open read-only snapshot of static base capacities loaded from `config/bases.yaml` (sorted by `base_id` ascending, `source="bases.yaml"`). Consumed by S6 for config drift detection. Does not include runtime reservation counts (see `GET /api/v1/fleet-state`).
+
+
+## Multi-Region Fleet (Phase 24)
+
+Covers **7 Indian cities** (`1,300` total units across `config/bases.yaml`, mirrored verbatim by S6 `config/resources.yaml`):
+
+- **Major tier (221 units each):** `base-bengaluru-01`, `base-delhi-01`, `base-mumbai-01`
+- **Medium tier (167 units each):** `base-chennai-01`, `base-hyderabad-01`, `base-kolkata-01`
+- **Small tier (136 units):** `base-pune-01`
+
+Global spillover chains (`S3_SPILLOVER_CHAINS`) apply across all 7 bases.

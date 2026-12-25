@@ -2,9 +2,9 @@
 
 import httpx
 import pytest
-import structlog.testing
 from pydantic import ValidationError
 
+import app.clients.s3_client as s3_client_mod
 from app.clients.s1_client import FetchFailed
 from app.clients.s3_client import S3Client
 
@@ -23,8 +23,18 @@ async def _no_sleep(_delay: float) -> None:
     return None
 
 
-async def test_s3_client_200_succeeds_and_uses_configured_url():
+async def test_s3_client_200_succeeds_and_uses_configured_url(monkeypatch):
     seen_urls: list[str] = []
+    recorded: list[dict] = []
+
+    class _CaptureLogger:
+        def info(self, event: str, **kwargs) -> None:
+            recorded.append({"event": event, **kwargs})
+
+        def warning(self, event: str, **kwargs) -> None:
+            recorded.append({"event": event, **kwargs})
+
+    monkeypatch.setattr(s3_client_mod, "logger", _CaptureLogger())
 
     def handler(req: httpx.Request) -> httpx.Response:
         seen_urls.append(str(req.url))
@@ -36,15 +46,14 @@ async def test_s3_client_200_succeeds_and_uses_configured_url():
             http_client=http,
             sleep_fn=_no_sleep,
         )
-        with structlog.testing.capture_logs() as logs:
-            res = await client.fetch_fleet_state()
+        res = await client.fetch_fleet_state()
 
     assert seen_urls == ["http://custom-s3:9999/api/v1/fleet-state"]
     assert len(res.bases) == 1
     assert res.bases[0].reserved_by_subtype["drone:quadcopter"] == 3
     assert any(
         entry.get("event") == "s6.fetch.s3.fleet_state" and entry.get("attempt") == 1
-        for entry in logs
+        for entry in recorded
     )
 
 

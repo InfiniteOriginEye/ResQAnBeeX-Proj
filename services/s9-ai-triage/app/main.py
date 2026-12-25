@@ -15,6 +15,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 from slowapi.util import get_remote_address
 
+from app.api.admin_ml import router as admin_ml_router
 from app.api.dlq_admin import create_dlq_admin_router
 from app.api.health import router as health_router
 from app.api.triage import router as triage_router
@@ -28,9 +29,11 @@ from app.consumers import (
 )
 from app.db import create_engine_and_sessionmaker
 from app.logging_config import configure_logging
-from app.metrics import ML_FALLBACK_TOTAL
+from app.metrics import ML_CURRENT_VERSION_INFO, ML_FALLBACK_TOTAL
 from app.ml.classifier import RealClassifier
+from app.ml.drift import drift_loop
 from app.ml.null_classifier import NullClassifier
+from app.ml.versioning import read_current_version, resolve_model_paths
 from app.outbox import outbox_sweeper_loop
 from app.publishers import (
     CompositePublisher,
@@ -89,23 +92,33 @@ def build_composite_consumer(settings: Settings) -> CompositeConsumer:
 
 
 def load_ml_hook(settings: Settings) -> Any:
-    """Load RealClassifier when enabled and available, else fall back to NullClassifier."""
+    """Load RealClassifier via version pointer (or explicit override), else NullClassifier."""
     if not settings.ml_enabled:
         ML_FALLBACK_TOTAL.labels(reason="disabled").inc()
         logger.info("s9.ml.disabled", reason="S9_ML_ENABLED=false")
         return NullClassifier(confidence_threshold=settings.ml_confidence_threshold)
 
-    model_path = settings.resolved_ml_model_path()
+    version: str | None = settings.ml_model_version.strip() or None
+    model_path_str = settings.ml_model_path
     try:
+        resolved_version = version or read_current_version()
+        model_path, meta_path = resolve_model_paths(resolved_version)
+        model_path_str = str(model_path)
+        import json
+
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
         classifier = RealClassifier(
             model_path=model_path,
+            meta=meta,
             confidence_threshold=settings.ml_confidence_threshold,
         )
+        classifier.model_version = resolved_version
+        ML_CURRENT_VERSION_INFO.labels(version=resolved_version).set(1)
         logger.info(
             "s9.ml.model_loaded",
+            version=resolved_version,
             model_path=str(model_path),
-            model_version=classifier.model_version,
-            model_accuracy=classifier.model_accuracy,
+            accuracy=classifier.model_accuracy,
             confidence_threshold=classifier.confidence_threshold,
         )
         return classifier
@@ -113,7 +126,7 @@ def load_ml_hook(settings: Settings) -> Any:
         ML_FALLBACK_TOTAL.labels(reason="model_missing").inc()
         logger.warning(
             "s9.ml.model_load_failed",
-            model_path=str(model_path),
+            model_path=model_path_str,
             error=str(exc),
         )
         return NullClassifier(confidence_threshold=settings.ml_confidence_threshold)
@@ -160,6 +173,7 @@ def create_app(
         stop_event = asyncio.Event()
         sweeper_task: asyncio.Task[None] | None = None
         consumer_task: asyncio.Task[None] | None = None
+        drift_task: asyncio.Task[None] | None = None
 
         async def _on_incident(incident: dict[str, Any], bus: str) -> Any:
             async with session_factory() as session:
@@ -183,6 +197,14 @@ def create_app(
                 )
             )
             consumer_task = asyncio.create_task(consumer.run(_on_incident))
+            if settings.ml_drift_enabled:
+                drift_task = asyncio.create_task(
+                    drift_loop(
+                        session_factory=session_factory,
+                        settings=settings,
+                        stop_event=stop_event,
+                    )
+                )
 
         logger.info(
             "service.started",
@@ -195,14 +217,11 @@ def create_app(
             yield
         finally:
             stop_event.set()
-            if consumer_task is not None:
-                consumer_task.cancel()
-                with suppress(asyncio.CancelledError):
-                    await consumer_task
-            if sweeper_task is not None:
-                sweeper_task.cancel()
-                with suppress(asyncio.CancelledError):
-                    await sweeper_task
+            for task in (consumer_task, sweeper_task, drift_task):
+                if task is not None:
+                    task.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await task
             await consumer.stop()
             await publisher.stop()
             await db_engine.dispose()
@@ -237,6 +256,7 @@ def create_app(
 
     app.include_router(health_router)
     app.include_router(triage_router)
+    app.include_router(admin_ml_router)
     app.include_router(create_dlq_admin_router(app_limiter))
 
     @app.get("/metrics")

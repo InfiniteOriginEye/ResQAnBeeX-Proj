@@ -7,16 +7,31 @@ import pytest
 from app.fleet.registry import load_bases_registry, warn_on_s6_mismatch
 
 
-def test_bases_yaml_loads_two_bases_matching_s6_totals(bases_yaml: Path):
+def test_bases_yaml_loads_seven_bases_matching_s6_totals(bases_yaml: Path):
     reg = load_bases_registry(bases_yaml)
-    assert reg.base_count == 2
+    assert reg.base_count == 7
     assert reg.capacity("base-delhi-01", "drone", "quadcopter") == 10
     assert reg.capacity("base-delhi-01", "drone", "heavy_lift") == 4
     assert reg.capacity("base-delhi-01", "personnel", "medic") == 20
     assert reg.capacity("base-delhi-01", "equipment", "water_pump") == 8
     assert reg.capacity("base-mumbai-01", "equipment", "medical_kit") == 20
+    assert reg.capacity("base-chennai-01", "drone", "quadcopter") == 8
+    assert reg.capacity("base-pune-01", "drone", "quadcopter") == 6
+    assert reg.capacity("base-bengaluru-01", "drone", "quadcopter") == 10
     assert reg.capacity("unknown-base", "drone", "quadcopter") == 0
-    assert reg.total_units() == 442
+    assert reg.total_units() == 1300
+
+
+def test_multi_region_unique_ids_coords_and_nonzero_types(bases_yaml: Path):
+    reg = load_bases_registry(bases_yaml)
+    bases = reg.all_bases()
+    assert len(bases) == 7
+    assert len({b.id for b in bases}) == 7
+    assert len({(b.latitude, b.longitude) for b in bases}) == 7
+    for base in bases:
+        assert sum(base.fleet.get("drone", {}).values()) >= 1
+        assert sum(base.fleet.get("personnel", {}).values()) >= 1
+        assert sum(base.fleet.get("equipment", {}).values()) >= 1
 
 
 def test_malformed_bases_yaml_fails_fast(tmp_path: Path):

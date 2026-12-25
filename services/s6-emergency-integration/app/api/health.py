@@ -6,6 +6,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 from sqlalchemy import func, select, text
 
+from app.config_drift import get_config_drift_health
 from app.fleet_sync import get_bootstrap_status
 from app.models import Hazard, IntegrationDlq, IntegrationOutbox, Resource
 
@@ -41,6 +42,16 @@ class BootstrapHealth(BaseModel):
     triage_consumer_gated: bool
 
 
+class ConfigDriftHealth(BaseModel):
+    enabled: bool
+    last_checked_at: str | None
+    last_check_result: str | None
+    drifted: bool
+    item_count: int
+    oldest_drift_age_seconds: int | None
+    grace_period_exceeded: bool | None
+
+
 class HealthResponse(BaseModel):
     status: str
     db: str
@@ -48,6 +59,7 @@ class HealthResponse(BaseModel):
     event_bus_mode: str
     consumers: ConsumersHealth
     bootstrap: BootstrapHealth
+    config_drift: ConfigDriftHealth
     outbox: OutboxHealth
     dlq: DlqHealth
     resources_seeded: int
@@ -167,6 +179,14 @@ async def health(request: Request) -> HealthResponse:
     triage_kafka = combined_consumers.get("kafka", "disabled")
     triage_nats = combined_consumers.get("nats", "disabled")
 
+    drift_info = get_config_drift_health(settings, now=now)
+    if (
+        drift_info["enabled"]
+        and drift_info["drifted"]
+        and drift_info["grace_period_exceeded"] is True
+    ):
+        overall = "degraded"
+
     return HealthResponse(
         status=overall,
         db=db_status,
@@ -181,6 +201,7 @@ async def health(request: Request) -> HealthResponse:
             fleet_state_nats=combined_consumers.get("fleet_state_nats", "disabled"),
         ),
         bootstrap=BootstrapHealth(**bootstrap_info),
+        config_drift=ConfigDriftHealth(**drift_info),
         outbox=OutboxHealth(
             pending=outbox_pending,
             oldest_pending_seconds=oldest_pending_seconds,

@@ -109,3 +109,25 @@ Authenticated with `X-API-Key: $S6_API_KEY` (default `dev-key-change-me`). Manag
 - `POST /api/v1/admin/dlq/bulk-replay` — bulk requeue in `failed_at ASC` order (`3/minute` per API key, capped by `S6_DLQ_BULK_MAX=200`)
 
 Metrics: `s6_dlq_replays_total{result}`, `s6_dlq_deletes_total`, `s6_dlq_bulk_replays_total{result}`, `s6_dlq_replay_entries_reprocessed_total`.
+
+## Config Drift Detection (Phase 19)
+
+Periodically compares S3's static `GET /api/v1/admin/config` (`bases.yaml`) against S6's `resource_inventory.quantity` (ignores `reserved_quantity`, which is managed by Phase 11 bootstrap sync).
+
+- `GET /api/v1/admin/config-drift` — open view of the latest drift report
+- `POST /api/v1/admin/config-drift/check` — trigger immediate check (`X-API-Key` required; `503` if S3 unreachable)
+- `GET /health` exposes `config_drift` and degrades overall status only when `enabled=true`, `drifted=true`, and `oldest_drift_age_seconds > S6_CONFIG_DRIFT_GRACE_SECONDS` (default `300s`; transient `fetch_error` preserves previous drift items without clearing them).
+- Config: `S6_CONFIG_DRIFT_ENABLED=true`, `S6_CONFIG_DRIFT_INTERVAL_SECONDS=300`, `S6_CONFIG_DRIFT_GRACE_SECONDS=300`.
+- Metrics: `s6_config_drift_checks_total{result}`, `s6_config_drift_detected`, `s6_config_drift_items_gauge`, `s6_config_drift_items_by_type{drift_type}`.
+- Known limitations: detection-only (no auto-reconciliation); grace period resets on S6 restart; no drift history, hazards, spillover chains, or alerts.
+
+
+## Multi-Region Fleet & Hazards (Phase 24)
+
+Covers **7 Indian cities** (`175` resource rows = `1,300` total units, mirrored verbatim from S3 `config/bases.yaml`):
+
+- **Major tier (221 units each):** `base-bengaluru-01`, `base-delhi-01`, `base-mumbai-01`
+- **Medium tier (167 units each):** `base-chennai-01`, `base-hyderabad-01`, `base-kolkata-01`
+- **Small tier (136 units):** `base-pune-01`
+
+`config/hazards.yaml` retains the 2 legacy 2024 hazards and adds 6 active demo hazards covering Chennai (2), Kolkata, Bengaluru, Hyderabad, and Pune. Startup seeding (`app/sources/seed.py`) safely **upserts** without truncating existing `reserved_quantity` values.

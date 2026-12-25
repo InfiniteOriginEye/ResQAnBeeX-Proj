@@ -303,6 +303,20 @@ class BulkReplayResponse(BaseModel):
     bulk_replayed_at: datetime
 
 
+class BaseConfigOut(BaseModel):
+    base_id: str
+    base_name: str
+    latitude: float
+    longitude: float
+    fleet: dict[str, dict[str, int]]
+
+
+class BasesConfigOut(BaseModel):
+    bases: list[BaseConfigOut]
+    source: str = "bases.yaml"
+    config_version: str = "1.0"
+
+
 def build_assigned_event(mission: Any) -> dict[str, Any]:
     return MissionAssignedEvent(
         id=mission.id,
